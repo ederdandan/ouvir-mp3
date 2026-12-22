@@ -4,7 +4,7 @@ import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/o
 
 ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";
 ort.env.wasm.numThreads = self.crossOriginIsolated
-  ? Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4))
+  ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 4))
   : 1;
 
 const MODEL_URL = "https://huggingface.co/StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s_fp16weights.onnx";
@@ -51,6 +51,8 @@ async function loadModel() {
         session = await ort.InferenceSession.create(bytes, {
           graphOptimizationLevel: level,
           executionProviders: ["webgpu"],
+          enableCpuMemArena: false,
+          enableMemPattern: false,
         });
         ep = "webgpu";
         break;
@@ -61,8 +63,12 @@ async function loadModel() {
     session = await ort.InferenceSession.create(bytes, {
       graphOptimizationLevel: "disabled",
       executionProviders: ["wasm"],
+      enableCpuMemArena: false,
+      enableMemPattern: false,
+      executionMode: "sequential",
     });
   }
+  bytes = null;
   self.postMessage({ type: "ready", ep, threads: ort.env.wasm.numThreads });
   return session;
 }
@@ -79,47 +85,61 @@ self.onmessage = async (e) => {
       if (s + SEG >= len) break;
     }
     const uniqueStarts = [...new Set(starts)];
-    const acc = [];
-    for (let i = 0; i < 6; i++) acc.push(new Float32Array(2 * len));
-    const weight = new Float32Array(len);
     const win = new Float32Array(SEG);
     for (let i = 0; i < SEG; i++) win[i] = Math.min(1, Math.min(i, SEG - 1 - i) / (SEG / 4) + 0.001);
     let doneSegs = 0;
-    for (const start of uniqueStarts) {
-      const mix = new Float32Array(2 * SEG);
-      const n = Math.min(SEG, len - start);
-      mix.set(left.subarray(start, start + n), 0);
-      mix.set(right.subarray(start, start + n), SEG);
-      const out = await sess.run({ mix: new ort.Tensor("float32", mix, [1, 2, SEG]) });
-      const data = out.stems.data;
-      for (let s = 0; s < 6; s++) {
-        const base = s * 2 * SEG;
-        for (let i = 0; i < n; i++) {
-          const w = win[i];
-          acc[s][start + i] += data[base + i] * w;
-          acc[s][len + start + i] += data[base + SEG + i] * w;
+    const BLOCK = 44100 * 20; // blocos de ~20 s: memória fixa, não cresce com a música
+    let blockFirst = 0;
+    while (blockFirst < uniqueStarts.length) {
+      let blockLast = blockFirst;
+      while (blockLast + 1 < uniqueStarts.length &&
+             uniqueStarts[blockLast + 1] - uniqueStarts[blockFirst] < BLOCK) blockLast++;
+      const base = uniqueStarts[blockFirst];
+      const flushEnd = blockLast + 1 < uniqueStarts.length ? uniqueStarts[blockLast + 1] : len;
+      const span = Math.min(len, uniqueStarts[blockLast] + SEG) - base;
+      const acc = [];
+      for (let i = 0; i < 6; i++) acc.push(new Float32Array(2 * span));
+      const weight = new Float32Array(span);
+      for (let bi = blockFirst; bi <= blockLast; bi++) {
+        const start = uniqueStarts[bi];
+        const mix = new Float32Array(2 * SEG);
+        const n = Math.min(SEG, len - start);
+        mix.set(left.subarray(start, start + n), 0);
+        mix.set(right.subarray(start, start + n), SEG);
+        const out = await sess.run({ mix: new ort.Tensor("float32", mix, [1, 2, SEG]) });
+        const data = out.stems.data;
+        const off = start - base;
+        for (let sIdx = 0; sIdx < 6; sIdx++) {
+          const sbase = sIdx * 2 * SEG;
+          for (let i = 0; i < n; i++) {
+            const w = win[i];
+            acc[sIdx][off + i] += data[sbase + i] * w;
+            acc[sIdx][span + off + i] += data[sbase + SEG + i] * w;
+          }
         }
+        for (let i = 0; i < n; i++) weight[off + i] += win[i];
+        doneSegs++;
+        self.postMessage({ type: "progress", done: doneSegs, total: uniqueStarts.length });
       }
-      for (let i = 0; i < n; i++) weight[start + i] += win[i];
-      doneSegs++;
-      self.postMessage({ type: "progress", done: doneSegs, total: uniqueStarts.length });
+      const outLen = flushEnd - base;
+      const stems = acc.map((a) => {
+        const pcm = new Int16Array(2 * outLen);
+        for (let i = 0; i < outLen; i++) {
+          const w = weight[i] || 1;
+          const l = Math.max(-1, Math.min(1, a[i] / w));
+          const r = Math.max(-1, Math.min(1, a[span + i] / w));
+          pcm[i * 2] = Math.round(l * 32767);
+          pcm[i * 2 + 1] = Math.round(r * 32767);
+        }
+        return pcm;
+      });
+      self.postMessage(
+        { type: "partial", stems, offset: base, length: outLen, totalLength: len },
+        stems.map((x) => x.buffer)
+      );
+      blockFirst = blockLast + 1;
     }
-    // normaliza e converte pra PCM 16 bits entrelaçado (metade da memória)
-    const stems = acc.map((a) => {
-      const pcm = new Int16Array(2 * len);
-      for (let i = 0; i < len; i++) {
-        const w = weight[i] || 1;
-        const l = Math.max(-1, Math.min(1, a[i] / w));
-        const r = Math.max(-1, Math.min(1, a[len + i] / w));
-        pcm[i * 2] = Math.round(l * 32767);
-        pcm[i * 2 + 1] = Math.round(r * 32767);
-      }
-      return pcm;
-    });
-    self.postMessage(
-      { type: "done", stems, length: len },
-      stems.map((s) => s.buffer)
-    );
+    self.postMessage({ type: "done", length: len });
   } catch (err) {
     self.postMessage({ type: "error", message: String(err && err.message ? err.message : err) });
   }

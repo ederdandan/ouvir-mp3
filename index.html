@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.11</title>
+<title>Ouvir MP3 — simulador v0.12</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -153,7 +153,7 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v0.11 · nada é enviado</span>
+      <span class="badge">v0.12 · nada é enviado</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
@@ -197,16 +197,16 @@
       <canvas id="wave" width="1000" height="168" aria-label="Forma de onda, toque para pular"></canvas>
       <div class="studyrow" style="margin:8px 0 4px">
         <button class="small primary" id="btnStems">Separar instrumentos</button>
-        <select id="stemsScope" aria-label="Quanto separar" style="min-height:40px">
+        <select id="stemsScope" aria-label="Quanto separar" style="min-height:40px;max-width:100%">
           <option value="60">Primeiro 1 minuto (teste rápido)</option>
           <option value="0" selected>Música toda</option>
         </select>
-        <select id="stemsMode" aria-label="O que separar" style="min-height:40px">
+        <select id="stemsMode" aria-label="O que separar" style="min-height:40px;max-width:100%">
           <option value="6" selected>6 trilhas: voz, bateria, baixo, guitarra, piano, outros</option>
           <option value="4">4 trilhas: voz, bateria, baixo, outros</option>
           <option value="2">Voz e instrumental (karaokê)</option>
         </select>
-        <select id="stemsQuality" aria-label="Qualidade da separação" style="min-height:40px">
+        <select id="stemsQuality" aria-label="Qualidade da separação" style="min-height:40px;max-width:100%">
           <option value="rapida" selected>Rápida (recomendado no celular)</option>
           <option value="qualidade">Qualidade máxima (mais lenta)</option>
         </select>
@@ -343,7 +343,7 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v0.11</strong>
+  <div class="row"><label>Versão</label><strong>v0.12</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
@@ -1554,7 +1554,7 @@ $("btnWhisper").onclick=async()=>{
   whisperWorker.postMessage({model,audio:samples16k},[samples16k.buffer]);
 };
 /* fase 3: separação de instrumentos */
-let stemsWorker=null, stemsStartedAt=0, wakeLock=null;
+let stemsWorker=null, stemsStartedAt=0, wakeLock=null, stemPartials=null;
 async function keepAwake(on){
   try{
     if(on&&navigator.wakeLock) wakeLock=await navigator.wakeLock.request("screen");
@@ -1609,6 +1609,7 @@ $("btnStems").onclick=async()=>{
   }
   if(stemsWorker) stemsWorker.terminate();
   stemsStartedAt=0;
+  stemPartials=null;
   stemsWorker=new Worker("stems-worker.js",{type:"module"});
   stemsWorker.onmessage=e=>{
     const m=e.data;
@@ -1623,7 +1624,17 @@ $("btnStems").onclick=async()=>{
       const elapsed=(Date.now()-stemsStartedAt)/1000;
       const eta=m.done>1?Math.round(elapsed/m.done*(m.total-m.done)):null;
       setStemsUI(true,"Separando os instrumentos… trecho "+m.done+" de "+m.total+(eta!=null?" · faltam ~"+fmt(eta):"")+". Deixe a tela aberta.",0.45+0.55*(m.total?m.done/m.total:0));
+    }else if(m.type==="partial"){
+      if(!stemPartials) stemPartials={total:m.totalLength,parts:[[],[],[],[],[],[]]};
+      m.stems.forEach((pcm,i)=>stemPartials.parts[i].push({offset:m.offset,pcm}));
     }else if(m.type==="done"){
+      const fullStems=[0,1,2,3,4,5].map(i=>{
+        const full=new Int16Array(2*m.length);
+        (stemPartials?stemPartials.parts[i]:[]).forEach(part=>full.set(part.pcm,part.offset*2));
+        return full;
+      });
+      stemPartials=null;
+      m.stems=fullStems;
       clearStems();
       stemState.mode=$("stemsMode").value;
       const sumPcm=names=>{
