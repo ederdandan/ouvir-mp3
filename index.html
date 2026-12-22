@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.10</title>
+<title>Ouvir MP3 — simulador v0.11</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -153,7 +153,7 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v0.10 · nada é enviado</span>
+      <span class="badge">v0.11 · nada é enviado</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
@@ -200,6 +200,15 @@
         <select id="stemsScope" aria-label="Quanto separar" style="min-height:40px">
           <option value="60">Primeiro 1 minuto (teste rápido)</option>
           <option value="0" selected>Música toda</option>
+        </select>
+        <select id="stemsMode" aria-label="O que separar" style="min-height:40px">
+          <option value="6" selected>6 trilhas: voz, bateria, baixo, guitarra, piano, outros</option>
+          <option value="4">4 trilhas: voz, bateria, baixo, outros</option>
+          <option value="2">Voz e instrumental (karaokê)</option>
+        </select>
+        <select id="stemsQuality" aria-label="Qualidade da separação" style="min-height:40px">
+          <option value="rapida" selected>Rápida (recomendado no celular)</option>
+          <option value="qualidade">Qualidade máxima (mais lenta)</option>
         </select>
         <button class="small hidden" id="btnStemsCancel">Cancelar</button>
       </div>
@@ -334,7 +343,7 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v0.10</strong>
+  <div class="row"><label>Versão</label><strong>v0.11</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
@@ -648,10 +657,16 @@ function renderStrip(){
 const STEMS=[
   {name:"Original",icon:"♪",real:true},
   {name:"Voz",icon:"VOZ"},{name:"Bateria",icon:"BAT"},{name:"Baixo",icon:"BX"},
-  {name:"Guitarra",icon:"GT"},{name:"Piano",icon:"PI"},{name:"Outros",icon:"OU"}
+  {name:"Guitarra",icon:"GT"},{name:"Piano",icon:"PI"},{name:"Outros",icon:"OU"},
+  {name:"Instrumental",icon:"INS"}
 ];
+const STEM_MODES={
+  "6":["Voz","Bateria","Baixo","Guitarra","Piano","Outros"],
+  "4":["Voz","Bateria","Baixo","Outros"],
+  "2":["Voz","Instrumental"]
+};
 const STEM_ORDER={Voz:3,Bateria:0,Baixo:1,Guitarra:4,Piano:5,Outros:2};
-let stemState={ready:false,audios:{},blobs:{},vols:{},mute:{},solo:{}};
+let stemState={ready:false,audios:{},blobs:{},vols:{},mute:{},solo:{},mode:"6"};
 function clearStems(){
   Object.values(stemState.audios).forEach(a=>{ a.pause(); URL.revokeObjectURL(a.src); });
   Object.keys(graphNodes).forEach(name=>{
@@ -708,7 +723,8 @@ function applyPitchTempo(){
 }
 function applyStemVolumes(){
   const anySolo=Object.values(stemState.solo).some(Boolean);
-  STEMS.forEach(st=>{
+  const visible=STEM_MODES[stemState.mode]||STEM_MODES["6"];
+  STEMS.filter(st=>st.real||visible.includes(st.name)).forEach(st=>{
     const vol=st.real
       ? (stemState.ready?0:(stemState.vols.Original??100)/100)
       : ((stemState.mute[st.name]||(anySolo&&!stemState.solo[st.name]))?0:(stemState.vols[st.name]??100)/100);
@@ -737,7 +753,8 @@ function rateAll(r){
 }
 function renderStems(){
   const box=$("stems"); box.innerHTML="";
-  STEMS.forEach(st=>{
+  const visible=STEM_MODES[stemState.mode]||STEM_MODES["6"];
+  STEMS.filter(st=>st.real||visible.includes(st.name)).forEach(st=>{
     const ready=st.real||stemState.ready;
     const d=document.createElement("div"); d.className="stem";
     d.innerHTML='<div class="nm"><span class="ic">'+st.icon+'</span>'+st.name+'</div>'+
@@ -1608,9 +1625,27 @@ $("btnStems").onclick=async()=>{
       setStemsUI(true,"Separando os instrumentos… trecho "+m.done+" de "+m.total+(eta!=null?" · faltam ~"+fmt(eta):"")+". Deixe a tela aberta.",0.45+0.55*(m.total?m.done/m.total:0));
     }else if(m.type==="done"){
       clearStems();
+      stemState.mode=$("stemsMode").value;
+      const sumPcm=names=>{
+        const out=new Int16Array(m.length*2);
+        names.forEach(n=>{
+          const src=m.stems[STEM_ORDER[n]];
+          for(let i=0;i<out.length;i++){
+            const v=out[i]+src[i];
+            out[i]=v>32767?32767:v<-32768?-32768:v;
+          }
+        });
+        return out;
+      };
+      const pcmByName={};
+      (STEM_MODES[stemState.mode]||[]).forEach(name=>{
+        if(name==="Instrumental") pcmByName[name]=sumPcm(["Bateria","Baixo","Guitarra","Piano","Outros"]);
+        else if(name==="Outros"&&stemState.mode==="4") pcmByName[name]=sumPcm(["Guitarra","Piano","Outros"]);
+        else pcmByName[name]=m.stems[STEM_ORDER[name]];
+      });
       STEMS.forEach(st=>{
-        if(st.real) return;
-        const pcm=m.stems[STEM_ORDER[st.name]];
+        if(st.real||!pcmByName[st.name]) return;
+        const pcm=pcmByName[st.name];
         const blob=wavBlob(pcm,m.length);
         stemState.blobs[st.name]=blob;
         const a=new Audio(URL.createObjectURL(blob));
@@ -1632,7 +1667,7 @@ $("btnStems").onclick=async()=>{
   stemsWorker.onerror=()=>{
     setStemsUI(false,"Não consegui carregar o modelo de separação. Confira a internet e tente de novo.",0);
   };
-  stemsWorker.postMessage({left,right},[left.buffer,right.buffer]);
+  stemsWorker.postMessage({left,right,hopRatio:$("stemsQuality").value==="qualidade"?0.5:0.75},[left.buffer,right.buffer]);
 };
 if(window.matchMedia&&matchMedia("(pointer:coarse)").matches) $("stemsScope").value="60";
 const params=new URLSearchParams(location.search);

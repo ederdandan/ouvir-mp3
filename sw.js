@@ -1,4 +1,4 @@
-const CACHE = "ouvir-mp3-v0.10";
+const CACHE = "ouvir-mp3-v0.11";
 const FILES = ["./", "index.html", "manifest.json", "assets/icon-192.png", "assets/icon-512.png", "whisper-worker.js", "stems-worker.js", "soundtouch-processor.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

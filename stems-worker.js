@@ -68,11 +68,11 @@ async function loadModel() {
 }
 
 self.onmessage = async (e) => {
-  const { left, right } = e.data;
+  const { left, right, hopRatio } = e.data;
   try {
     const sess = await loadModel();
     const len = left.length;
-    const hop = Math.floor(SEG * 0.75);
+    const hop = Math.floor(SEG * (hopRatio || 0.75));
     const starts = [];
     for (let s = 0; s < len; s += hop) {
       starts.push(Math.min(s, Math.max(0, len - SEG)));
