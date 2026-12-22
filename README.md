@@ -1,0 +1,26 @@
+# Ouvir MP3
+
+Simulador para validar a ideia de reconhecer, a partir de um MP3, o **tom, o andamento (BPM), as batidas e os acordes** de uma música — tudo processado no próprio aparelho, sem enviar o áudio para servidor nenhum.
+
+**Teste aqui:** https://ederdandan.github.io/ouvir-mp3/
+
+![Tela do simulador com a música de demonstração analisada](assets/print-pc.png)
+
+## Como testar
+
+1. Toque em **Usar música de demonstração** (C – Am – F – G a 96 BPM) e confira se ele acerta tom, BPM e acordes.
+2. Depois toque em **Escolher MP3 do aparelho** e suba uma música que você já sabe a cifra de cor.
+3. Toque num acorde da linha do tempo para ouvir daquele ponto; a bolinha indica a confiança (verde alta, amarela média, vermelha confira de ouvido). Acorde errado dá para corrigir na própria tela.
+4. Use 0,5× / 0,75× para tirar de ouvido sem mudar o tom, e o loop A–B para repetir um trecho.
+
+## Estado (v0.1)
+
+- **Fase 1 — funcionando:** tom provável (com relativo maior/menor), BPM, grade de batidas, acordes na linha do tempo com confiança, correção manual, progressão resumida, velocidade e loop A–B. Motor clássico de análise de sinal (croma + baixo + pulso), rodando 100% no navegador.
+- **Fase 2 — planejada:** letra com tempos, reconhecida da voz separada (Whisper no navegador).
+- **Fase 3 — planejada:** separação de instrumentos (voz, bateria, baixo, guitarra, piano, outros) com mixer de trilhas, mirando PC primeiro.
+
+As abas Letra e Instrumentos na tela são maquete das fases 2 e 3, ainda sem reconhecimento.
+
+## Privacidade
+
+O MP3 nunca sai do aparelho: a análise roda localmente na página. Nada é enviado, gravado ou compartilhado.

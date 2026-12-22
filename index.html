@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ouvir MP3 — simulador v0.1</title>
+<style>
+  :root{
+    --bg:#0e1220; --card:#171d31; --card2:#1e2742; --text:#f2f4fb; --muted:#a7b0c9;
+    --accent:#ffb340; --accent2:#4cc9f0; --ok:#37d67a; --warn:#ffd166; --bad:#ff6b6b;
+    --border:#2a3454; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45}
+  .wrap{max-width:1080px;margin:0 auto;padding:16px 14px 48px}
+  header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:6px 0 4px}
+  h1{font-size:1.55rem;margin:0}
+  .badge{background:var(--card2);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:.82rem}
+  .sub{color:var(--muted);margin:2px 0 16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+  .drop{border:2px dashed var(--border);border-radius:var(--radius);padding:22px 16px;text-align:center;background:var(--card)}
+  .drop.over{border-color:var(--accent)}
+  .drop p{margin:0 0 14px;color:var(--muted)}
+  .btnrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  button{font:inherit;border:1px solid var(--border);background:var(--card2);color:var(--text);border-radius:12px;padding:12px 18px;cursor:pointer;min-height:48px}
+  button:active{transform:scale(.98)}
+  button.primary{background:var(--accent);color:#1a1206;border-color:var(--accent);font-weight:700}
+  button:disabled{opacity:.45;cursor:default}
+  button.small{padding:8px 12px;min-height:40px;font-size:.92rem}
+  button.on{outline:2px solid var(--accent2)}
+  .progress{display:none;margin-top:14px}
+  .progress .bar{height:10px;background:var(--card2);border-radius:999px;overflow:hidden}
+  .progress .fill{height:100%;width:0;background:var(--accent);transition:width .15s}
+  .progress p{color:var(--muted);margin:8px 0 0;font-size:.92rem}
+  .hidden{display:none!important}
+  .songname{font-weight:700;word-break:break-word}
+  .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+  @media(min-width:760px){.cards{grid-template-columns:repeat(4,1fr)}}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+  .stat .label{color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}
+  .stat .value{font-size:1.5rem;font-weight:800;margin-top:2px}
+  .stat .hint{color:var(--muted);font-size:.85rem}
+  canvas#wave{width:100%;height:110px;display:block;background:var(--card2);border-radius:12px;cursor:pointer;touch-action:manipulation}
+  .player{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+  .time{color:var(--muted);font-variant-numeric:tabular-nums;margin-left:auto}
+  .tabs{display:flex;gap:8px;margin:4px 0 14px;flex-wrap:wrap}
+  .tabs button{flex:1;min-width:0;padding:12px 6px}
+  .tabs button.on{background:var(--accent);color:#1a1206;border-color:var(--accent);font-weight:700;outline:none}
+  .phase{color:var(--warn);font-size:.85rem;font-weight:700}
+  .timeline{display:flex;gap:6px;overflow-x:auto;padding:6px 2px 12px;scrollbar-width:thin}
+  .seg{flex:0 0 auto;background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 8px;text-align:center;cursor:pointer;min-width:64px}
+  .seg .ch{font-size:1.25rem;font-weight:800}
+  .seg .tm{color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
+  .seg .dot{width:9px;height:9px;border-radius:50%;margin:6px auto 0}
+  .seg.active{outline:3px solid var(--accent);background:#2a3358}
+  .seg.selected{border-color:var(--accent2)}
+  .legend{color:var(--muted);font-size:.88rem}
+  .prog{font-size:1.15rem;font-weight:700;line-height:1.9;word-break:break-word}
+  .editrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+  select{font:inherit;background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px;min-height:44px}
+  .lyricline{display:flex;gap:12px;padding:9px 10px;border-radius:10px;color:var(--muted)}
+  .lyricline:nth-child(odd){background:var(--card2)}
+  .lyricline .lt{font-variant-numeric:tabular-nums;color:var(--accent2);flex:0 0 52px}
+  .stem{display:grid;grid-template-columns:110px 1fr auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+  .stem:last-child{border-bottom:none}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .note{color:var(--muted);font-size:.92rem}
+  .error{background:#3a1d24;border:1px solid var(--bad);color:#ffd7d7;border-radius:12px;padding:12px 14px;margin-top:12px}
+  footer{color:var(--muted);font-size:.88rem;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Ouvir MP3</h1>
+    <span class="badge">simulador v0.1 · teste · nada é enviado</span>
+  </header>
+  <p class="sub">Suba um MP3 e ele tenta reconhecer <strong>tom, BPM, batidas e acordes</strong>, tudo no seu aparelho. É um rascunho pra você corrigir — igual ao Moises, ele também erra às vezes.</p>
+
+  <section class="drop" id="drop">
+    <p>Arraste um MP3 pra cá, ou:</p>
+    <div class="btnrow">
+      <button class="primary" id="btnPick">Escolher MP3 do aparelho</button>
+      <button id="btnDemo">Usar música de demonstração</button>
+    </div>
+    <input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" class="hidden">
+    <div class="progress" id="progress">
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <p id="progressText">Analisando…</p>
+    </div>
+    <div id="errorBox"></div>
+  </section>
+
+  <main id="result" class="hidden">
+    <section class="card">
+      <div class="songname" id="songName"></div>
+      <canvas id="wave" width="1000" height="220" aria-label="Forma de onda da música, toque para pular"></canvas>
+      <div class="player">
+        <button class="primary" id="btnPlay">▶ Tocar</button>
+        <button class="small" id="btnBack">−10s</button>
+        <button class="small" id="btnFwd">+10s</button>
+        <button class="small speed" data-speed="0.5">0,5×</button>
+        <button class="small speed" data-speed="0.75">0,75×</button>
+        <button class="small speed on" data-speed="1">1×</button>
+        <button class="small" id="btnLoopA">Marcar A</button>
+        <button class="small" id="btnLoopB">Marcar B</button>
+        <button class="small hidden" id="btnLoopClear">Limpar loop</button>
+        <span class="time" id="timeLabel">0:00 / 0:00</span>
+      </div>
+      <p class="note" id="loopLabel"></p>
+    </section>
+
+    <div class="cards">
+      <div class="stat"><div class="label">Tom provável</div><div class="value" id="statKey">—</div><div class="hint" id="statKeyHint"></div></div>
+      <div class="stat"><div class="label">Andamento</div><div class="value" id="statBpm">—</div><div class="hint">batidas por minuto</div></div>
+      <div class="stat"><div class="label">Batidas</div><div class="value" id="statBeats">—</div><div class="hint" id="statBars"></div></div>
+      <div class="stat"><div class="label">Acordes</div><div class="value" id="statChords">—</div><div class="hint" id="statChordList"></div></div>
+    </div>
+
+    <nav class="tabs">
+      <button data-tab="cifra" class="on">Cifra</button>
+      <button data-tab="letra">Letra</button>
+      <button data-tab="instrumentos">Instrumentos</button>
+    </nav>
+
+    <section class="card tabpane" id="tab-cifra">
+      <p class="legend">Toque num acorde pra ouvir daquele ponto. A bolinha mostra a confiança: <span style="color:var(--ok)">●</span> alta · <span style="color:var(--warn)">●</span> média · <span style="color:var(--bad)">●</span> confira de ouvido.</p>
+      <div class="timeline" id="timeline"></div>
+      <div class="editrow">
+        <span id="editLabel">Nenhum acorde selecionado.</span>
+        <select id="editSelect" aria-label="Corrigir acorde selecionado"></select>
+        <button class="small" id="btnEdit">Corrigir acorde</button>
+      </div>
+      <h3>Progressão resumida</h3>
+      <p class="prog" id="progression"></p>
+      <button class="small" id="btnCopy">Copiar progressão</button>
+      <span class="note" id="copyMsg"></span>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-letra">
+      <p><span class="phase">FASE 2 — ainda não reconhece neste simulador.</span></p>
+      <p class="note">Aqui entraria a letra com tempos, reconhecida da voz separada (modelo Whisper, baixa uma vez e fica em cache). Ficaria assim, com o acorde por cima da sílaba:</p>
+      <div class="lyricline"><span class="lt">0:12</span><span><strong>C</strong>&nbsp;&nbsp;linha da letra reconhecida…</span></div>
+      <div class="lyricline"><span class="lt">0:16</span><span><strong>Am</strong>&nbsp;&nbsp;próxima linha, tocável pra pular…</span></div>
+      <div class="lyricline"><span class="lt">0:20</span><span><strong>F</strong>&nbsp;&nbsp;e você corrige o texto tocando nele.</span></div>
+    </section>
+
+    <section class="card tabpane hidden" id="tab-instrumentos">
+      <p><span class="phase">FASE 3 — ainda não separa neste simulador.</span></p>
+      <p class="note">Aqui entraria o mixer de trilhas separadas (voz, bateria, baixo, guitarra, piano, outros), com mudo, solo e baixar cada trilha. O modelo dessa parte tem de 115 a 174 MB e roda melhor no PC; no celular é experimental. A tela ficaria assim:</p>
+      <div id="stems"></div>
+    </section>
+  </main>
+
+  <footer>Protótipo para validar a ideia antes de entrar no CifraPalco Studio. O áudio é analisado só neste aparelho e não sai daqui.</footer>
+</div>
+<audio id="audio" preload="auto"></audio>
+
+<script>
+"use strict";
+/* ===== CORE START (análise pura, testável fora da página) ===== */
+const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const NOTE_PT = ["Dó","Dó#","Ré","Ré#","Mi","Fá","Fá#","Sol","Sol#","Lá","Lá#","Si"];
+const CHORD_TYPES = [
+  {suffix:"",     intervals:[0,4,7],    penalty:0},
+  {suffix:"m",    intervals:[0,3,7],    penalty:0},
+  {suffix:"7",    intervals:[0,4,7,10], penalty:0.055},
+  {suffix:"maj7", intervals:[0,4,7,11], penalty:0.055},
+  {suffix:"m7",   intervals:[0,3,7,10], penalty:0.055},
+  {suffix:"sus4", intervals:[0,5,7],    penalty:0.05},
+  {suffix:"dim",  intervals:[0,3,6],    penalty:0.05}
+];
+function fft(re, im){
+  const n = re.length;
+  for(let i=1,j=0;i<n;i++){
+    let bit = n>>1;
+    for(; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if(i<j){ [re[i],re[j]]=[re[j],re[i]]; [im[i],im[j]]=[im[j],im[i]]; }
+  }
+  for(let len=2; len<=n; len<<=1){
+    const ang = -2*Math.PI/len, wr=Math.cos(ang), wi=Math.sin(ang);
+    for(let i=0;i<n;i+=len){
+      let cwr=1, cwi=0;
+      for(let k=0;k<len/2;k++){
+        const ur=re[i+k], ui=im[i+k];
+        const vr=re[i+k+len/2]*cwr - im[i+k+len/2]*cwi;
+        const vi=re[i+k+len/2]*cwi + im[i+k+len/2]*cwr;
+        re[i+k]=ur+vr; im[i+k]=ui+vi;
+        re[i+k+len/2]=ur-vr; im[i+k+len/2]=ui-vi;
+        const nwr=cwr*wr-cwi*wi; cwi=cwr*wi+cwi*wr; cwr=nwr;
+      }
+    }
+  }
+}
+async function analyzeSamples(samples, sampleRate, onProgress){
+  const duration = samples.length / sampleRate;
+  const frameSize = sampleRate > 30000 ? 8192 : 4096;
+  const hop = frameSize/2, hopTime = hop/sampleRate;
+  const frames = Math.max(1, Math.floor((samples.length-frameSize)/hop));
+  const chroma = new Float32Array(frames*12);
+  const bass = new Float32Array(frames*12);
+  const onset = new Float32Array(frames);
+  const window_ = new Float32Array(frameSize);
+  for(let i=0;i<frameSize;i++) window_[i]=0.5-0.5*Math.cos(2*Math.PI*i/(frameSize-1));
+  const re=new Float64Array(frameSize), im=new Float64Array(frameSize);
+  let prevMag=null;
+  for(let f=0; f<frames; f++){
+    const start=f*hop;
+    for(let i=0;i<frameSize;i++){ re[i]=samples[start+i]*window_[i]; im[i]=0; }
+    fft(re,im);
+    const mag=new Float32Array(frameSize/2);
+    let flux=0;
+    for(let k=1;k<frameSize/2;k++){
+      const freq=k*sampleRate/frameSize;
+      const m=Math.sqrt(re[k]*re[k]+im[k]*im[k]);
+      mag[k]=m;
+      if(freq>=50 && freq<=2500){
+        const midi=69+12*Math.log2(freq/440);
+        const pc=((Math.round(midi)%12)+12)%12;
+        const w=Math.sqrt(m)/(1+freq/450);
+        chroma[f*12+pc]+=w;
+        if(freq<260) bass[f*12+pc]+=w;
+      }
+      if(prevMag && freq>=50 && freq<=8000){
+        const d=Math.log1p(m)-Math.log1p(prevMag[k]);
+        if(d>0) flux+=d;
+      }
+    }
+    prevMag=mag;
+    if(onProgress && f%120===0){ onProgress(f/frames); await new Promise(r=>setTimeout(r,0)); }
+  }
+  // envelope de ataques em janela fina (23ms), separado do croma
+  const onsetHop=1024, onsetHopTime=onsetHop/sampleRate;
+  const onsetFrames=Math.max(1,Math.floor(samples.length/onsetHop));
+  const onsetEnv=new Float32Array(onsetFrames);
+  let prevEnv=0;
+  for(let i=0;i<onsetFrames;i++){
+    let e=0; const start=i*onsetHop;
+    for(let j=1;j<onsetHop;j++){ const d=samples[start+j]-samples[start+j-1]; e+=d*d; }
+    const env=Math.sqrt(e/onsetHop);
+    onsetEnv[i]=Math.max(0,Math.log1p(env*60)-Math.log1p(prevEnv*60));
+    prevEnv=env;
+  }
+  let mean=0; for(const v of onsetEnv) mean+=v; mean/=onsetFrames;
+  for(let i=0;i<onsetFrames;i++) onsetEnv[i]=Math.max(0,onsetEnv[i]-mean);
+  // BPM por autocorrelação do envelope de ataques
+  function autocorr(lag){
+    if(lag<1||lag>=onsetFrames-1) return 0;
+    const l=Math.floor(lag), frac=lag-l;
+    let s=0; for(let i=0;i+l+1<onsetFrames;i++) s+=onsetEnv[i]*(onsetEnv[i+l]*(1-frac)+onsetEnv[i+l+1]*frac);
+    return s/(onsetFrames-l-1);
+  }
+  let bestBpm=100, bestScore=-1;
+  for(let bpm=40; bpm<=200; bpm+=0.25){
+    const lag=(60/bpm)/onsetHopTime;
+    const prior=Math.exp(-Math.pow(Math.log2(bpm/100),2)*1.2);
+    const score=(autocorr(lag)+0.4*autocorr(lag*2)+0.25*autocorr(lag/2))*prior;
+    if(score>bestScore){ bestScore=score; bestBpm=bpm; }
+  }
+  const bpm=bestBpm, beatDur=60/bpm;
+  // fase da batida: deslocamento que mais acerta ataques
+  let bestOffset=0, bestPhase=-1;
+  for(let off=0; off<beatDur; off+=onsetHopTime){
+    let s=0,c=0;
+    for(let t=off;t<duration;t+=beatDur){ const i=Math.round(t/onsetHopTime); if(i<onsetFrames){s+=onsetEnv[i];c++;} }
+    const score=c? s/Math.sqrt(c):0;
+    if(score>bestPhase){bestPhase=score;bestOffset=off;}
+  }
+  const beats=[];
+  for(let t=bestOffset;t<duration;t+=beatDur) beats.push(t);
+  if(!beats.length) beats.push(0);
+  // acordes por batida
+  const states=[];
+  for(let root=0;root<12;root++) for(const t of CHORD_TYPES)
+    states.push({root, suffix:t.suffix, intervals:t.intervals, penalty:t.penalty, name:NOTE_NAMES[root]+t.suffix});
+  const units=[];
+  for(let b=0;b<beats.length;b++)
+    units.push({start:b===0?0:beats[b], end:b+1<beats.length?beats[b+1]:duration});
+  const beatChroma=[], beatBass=[];
+  for(let b=0;b<units.length;b++){
+    const t0=units[b].start+0.04, t1=units[b].end;
+    const c=new Float64Array(12), bs=new Float64Array(12);
+    const f0=Math.max(0,Math.floor(t0/hopTime)), f1=Math.min(frames,Math.ceil(t1/hopTime));
+    for(let f=f0;f<f1;f++) for(let pc=0;pc<12;pc++){ c[pc]+=chroma[f*12+pc]; bs[pc]+=bass[f*12+pc]; }
+    beatChroma.push(c); beatBass.push(bs);
+  }
+  function emission(b, st){
+    const c=beatChroma[b].map(v=>v*v); let cn=0; for(const v of c) cn+=v*v; cn=Math.sqrt(cn)||1;
+    const tmpl=new Float64Array(12);
+    st.intervals.forEach((iv,i)=>{ tmpl[(st.root+iv)%12]= i===0?1.2 : i===1?1.0 : 0.75; });
+    let tn=0; for(const v of tmpl) tn+=v*v; tn=Math.sqrt(tn);
+    let dot=0; for(let pc=0;pc<12;pc++) dot+=c[pc]*tmpl[pc];
+    const bs=beatBass[b].map(v=>v*v); let bn=0; for(const v of bs) bn+=v; bn=bn||1;
+    return dot/(cn*tn) + 0.14*(bs[st.root]/bn) - st.penalty;
+  }
+  // suavização: trocar de acorde custa um pouco (evita piscar)
+  const S=states.length, B=units.length, CHANGE=0.12;
+  let dp=new Float64Array(S), back=[];
+  for(let s=0;s<S;s++) dp[s]=emission(0,states[s]);
+  for(let b=1;b<B;b++){
+    const ndp=new Float64Array(S), bk=new Int16Array(S);
+    let bestPrev=0; for(let s=1;s<S;s++) if(dp[s]>dp[bestPrev]) bestPrev=s;
+    for(let s=0;s<S;s++){
+      const stay=dp[s], change=dp[bestPrev]-CHANGE;
+      if(stay>=change){ ndp[s]=stay+emission(b,states[s]); bk[s]=s; }
+      else { ndp[s]=change+emission(b,states[s]); bk[s]=bestPrev; }
+    }
+    back.push(bk); dp=ndp;
+  }
+  let last=0; for(let s=1;s<S;s++) if(dp[s]>dp[last]) last=s;
+  const chosen=new Array(B); chosen[B-1]=last;
+  for(let b=B-1;b>0;b--) chosen[b-1]=back[b-1][chosen[b]];
+  const segments=[];
+  for(let b=0;b<B;b++){
+    const st=states[chosen[b]];
+    let top=-9, second=-9;
+    for(let s=0;s<S;s++){ const e=emission(b,states[s]); if(e>top){second=top;top=e;} else if(e>second){second=e;} }
+    const conf=Math.max(0,Math.min(1,(top-second)*10));
+    const start=units[b].start, end=units[b].end;
+    const prev=segments[segments.length-1];
+    if(prev && prev.chord===st.name){ prev.end=end; prev.confSum+=conf; prev.beats++; }
+    else segments.push({start,end,chord:st.name,root:st.root,suffix:st.suffix,confSum:conf,beats:1,edited:false});
+  }
+  for(const seg of segments) seg.confidence=seg.confSum/seg.beats;
+  // tom: croma total x perfis de Krumhansl + peso dos acordes
+  const total=new Float64Array(12);
+  for(let f=0;f<frames;f++) for(let pc=0;pc<12;pc++) total[pc]+=chroma[f*12+pc];
+  const MAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
+  const MIN=[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+  function corr(profile, root){
+    let mt=0,mp=0; for(let i=0;i<12;i++){mt+=total[i];mp+=profile[i];} mt/=12;mp/=12;
+    let num=0,dt=0,dp2=0;
+    for(let i=0;i<12;i++){ const a=total[(root+i)%12]-mt, b=profile[i]-mp; num+=a*b; dt+=a*a; dp2+=b*b; }
+    return num/Math.sqrt(dt*dp2||1);
+  }
+  const chordTime={};
+  for(const seg of segments) chordTime[seg.chord]=(chordTime[seg.chord]||0)+(seg.end-seg.start);
+  let keyBest=null;
+  for(let root=0;root<12;root++){
+    const firstChord=segments[0]?segments[0].chord:"", lastChord=segments.length?segments[segments.length-1].chord:"";
+    const majScore=corr(MAJ,root)+0.15*((chordTime[NOTE_NAMES[root]]||0)/duration)
+      +(firstChord===NOTE_NAMES[root]?0.04:0)+(lastChord===NOTE_NAMES[root]?0.03:0);
+    const minScore=corr(MIN,root)+0.15*((chordTime[NOTE_NAMES[root]+"m"]||0)/duration)
+      +(firstChord===NOTE_NAMES[root]+"m"?0.04:0)+(lastChord===NOTE_NAMES[root]+"m"?0.03:0);
+    if(!keyBest||majScore>keyBest.score) keyBest={root,mode:"maior",score:majScore};
+    if(minScore>keyBest.score) keyBest={root,mode:"menor",score:minScore};
+  }
+  const relRoot = keyBest.mode==="maior" ? (keyBest.root+9)%12 : (keyBest.root+3)%12;
+  const relMode = keyBest.mode==="maior" ? "menor" : "maior";
+  if(onProgress) onProgress(1);
+  return {
+    duration, bpm, beats, segments,
+    key:{ root:keyBest.root, mode:keyBest.mode,
+          name:NOTE_PT[keyBest.root]+" "+keyBest.mode,
+          short:NOTE_NAMES[keyBest.root]+(keyBest.mode==="menor"?"m":""),
+          relative:NOTE_PT[relRoot]+" "+relMode }
+  };
+}
+/* ===== CORE END ===== */
+
+const $=id=>document.getElementById(id);
+const audio=$("audio");
+let result=null, peaks=null, selected=-1, loopA=null, loopB=null, objectUrl=null;
+
+function fmt(t){ t=Math.max(0,t||0); const m=Math.floor(t/60), s=Math.floor(t%60); return m+":"+String(s).padStart(2,"0"); }
+function showError(msg){ $("errorBox").innerHTML='<div class="error">'+msg+'</div>'; }
+function clearError(){ $("errorBox").innerHTML=""; }
+
+async function runAnalysis(name, samples, sampleRate){
+  clearError();
+  $("progress").style.display="block";
+  $("result").classList.add("hidden");
+  $("progressText").textContent="Ouvindo a música e procurando tom, batidas e acordes…";
+  try{
+    result=await analyzeSamples(samples, sampleRate, p=>{ $("fill").style.width=Math.round(p*100)+"%"; });
+  }catch(e){
+    $("progress").style.display="none";
+    showError("Não consegui analisar esse arquivo. Tente outro MP3. ("+e.message+")");
+    return;
+  }
+  $("progress").style.display="none";
+  peaks=computePeaks(samples, 700);
+  selected=-1; loopA=loopB=null; updateLoopLabel();
+  renderAll(name);
+  $("result").classList.remove("hidden");
+  $("result").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function computePeaks(samples, buckets){
+  const out=new Float32Array(buckets), step=Math.floor(samples.length/buckets)||1;
+  for(let i=0;i<buckets;i++){
+    let m=0; const start=i*step;
+    for(let j=0;j<step;j+=16){ const v=Math.abs(samples[start+j]||0); if(v>m)m=v; }
+    out[i]=m;
+  }
+  return out;
+}
+function renderAll(name){
+  $("songName").textContent=name+" · "+fmt(result.duration);
+  $("statKey").textContent=result.key.name;
+  $("statKeyHint").textContent="relativo: "+result.key.relative;
+  $("statBpm").textContent=Math.round(result.bpm)+" BPM";
+  $("statBeats").textContent=result.beats.length;
+  $("statBars").textContent="≈ "+Math.round(result.beats.length/4)+" compassos de 4";
+  const uniq=[...new Set(result.segments.map(s=>s.chord))];
+  $("statChords").textContent=uniq.length;
+  $("statChordList").textContent=uniq.join(" · ");
+  renderTimeline(); renderProgression(); drawWave(0);
+  $("editLabel").textContent="Nenhum acorde selecionado.";
+}
+function confColor(c){ return c>=0.55?"var(--ok)":c>=0.3?"var(--warn)":"var(--bad)"; }
+function renderTimeline(){
+  const tl=$("timeline"); tl.innerHTML="";
+  result.segments.forEach((seg,i)=>{
+    const d=document.createElement("div");
+    d.className="seg"+(i===selected?" selected":"");
+    d.style.minWidth=Math.max(58, Math.min(190,(seg.end-seg.start)*26))+"px";
+    d.innerHTML='<div class="ch">'+seg.chord+(seg.edited?" ✎":"")+'</div><div class="tm">'+fmt(seg.start)+'</div><div class="dot" style="background:'+confColor(seg.confidence)+'"></div>';
+    d.title="Confiança "+Math.round(seg.confidence*100)+"%";
+    d.onclick=()=>{ selected=i; audio.currentTime=seg.start; renderTimeline(); updateEditLabel(); };
+    tl.appendChild(d);
+  });
+}
+function renderProgression(){
+  const parts=[];
+  for(const seg of result.segments) if(parts[parts.length-1]!==seg.chord) parts.push(seg.chord);
+  $("progression").textContent=parts.join("  →  ");
+}
+function updateEditLabel(){
+  if(selected<0){ $("editLabel").textContent="Nenhum acorde selecionado."; return; }
+  const seg=result.segments[selected];
+  $("editLabel").textContent="Selecionado: "+seg.chord+" em "+fmt(seg.start)+". Corrigir para:";
+  $("editSelect").value=seg.chord;
+}
+function drawWave(t){
+  const cv=$("wave"), ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  if(!peaks||!result) return;
+  const bw=W/peaks.length;
+  ctx.fillStyle="#5b6b96";
+  for(let i=0;i<peaks.length;i++){
+    const h=Math.max(3,peaks[i]*H*0.92);
+    ctx.fillRect(i*bw,(H-h)/2,Math.max(1,bw-0.5),h);
+  }
+  ctx.fillStyle="rgba(255,179,64,.55)";
+  for(const b of result.beats) ctx.fillRect((b/result.duration)*W,0,2,16);
+  if(loopA!==null){ ctx.fillStyle="#4cc9f0"; ctx.fillRect((loopA/result.duration)*W,0,3,H); }
+  if(loopB!==null){ ctx.fillStyle="#4cc9f0"; ctx.fillRect((loopB/result.duration)*W,0,3,H); }
+  ctx.fillStyle="#ffb340";
+  ctx.fillRect((t/result.duration)*W-1.5,0,3,H);
+}
+function tick(){
+  if(result){
+    const t=audio.currentTime;
+    if(loopA!==null&&loopB!==null&&t>=loopB) audio.currentTime=loopA;
+    $("timeLabel").textContent=fmt(t)+" / "+fmt(result.duration);
+    drawWave(t);
+    const idx=result.segments.findIndex(s=>t>=s.start&&t<s.end);
+    document.querySelectorAll(".seg").forEach((el,i)=>{
+      const was=el.classList.contains("active");
+      el.classList.toggle("active", i===idx);
+      if(i===idx&&!was&&!audio.paused) el.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"});
+    });
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+$("btnPlay").onclick=()=>{
+  if(audio.paused){ audio.play(); $("btnPlay").textContent="⏸ Pausar"; }
+  else { audio.pause(); $("btnPlay").textContent="▶ Tocar"; }
+};
+audio.addEventListener("ended",()=>{ $("btnPlay").textContent="▶ Tocar"; });
+$("btnBack").onclick=()=>{ audio.currentTime=Math.max(0,audio.currentTime-10); };
+$("btnFwd").onclick=()=>{ audio.currentTime=audio.currentTime+10; };
+document.querySelectorAll(".speed").forEach(b=>b.onclick=()=>{
+  audio.playbackRate=parseFloat(b.dataset.speed);
+  document.querySelectorAll(".speed").forEach(x=>x.classList.toggle("on",x===b));
+});
+$("wave").addEventListener("click",e=>{
+  if(!result) return;
+  const r=e.currentTarget.getBoundingClientRect();
+  audio.currentTime=((e.clientX-r.left)/r.width)*result.duration;
+});
+function updateLoopLabel(){
+  $("btnLoopClear").classList.toggle("hidden", loopA===null&&loopB===null);
+  $("loopLabel").textContent=(loopA!==null||loopB!==null)
+    ? "Loop: A="+(loopA!==null?fmt(loopA):"…")+" · B="+(loopB!==null?fmt(loopB):"…")+(loopA!==null&&loopB!==null?" (repetindo esse trecho)":"")
+    : "";
+}
+$("btnLoopA").onclick=()=>{ loopA=audio.currentTime; if(loopB!==null&&loopB<=loopA) loopB=null; updateLoopLabel(); };
+$("btnLoopB").onclick=()=>{ loopB=audio.currentTime; if(loopA!==null&&loopB<=loopA) loopA=null; updateLoopLabel(); };
+$("btnLoopClear").onclick=()=>{ loopA=loopB=null; updateLoopLabel(); };
+
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".tabpane").forEach(p=>p.classList.toggle("hidden", p.id!=="tab-"+b.dataset.tab));
+});
+const editSelect=$("editSelect");
+for(let r=0;r<12;r++) for(const t of CHORD_TYPES){
+  const o=document.createElement("option");
+  o.value=o.textContent=NOTE_NAMES[r]+t.suffix;
+  editSelect.appendChild(o);
+}
+$("btnEdit").onclick=()=>{
+  if(selected<0||!result) return;
+  result.segments[selected].chord=editSelect.value;
+  result.segments[selected].edited=true;
+  renderTimeline(); renderProgression(); updateEditLabel();
+  const uniq=[...new Set(result.segments.map(s=>s.chord))];
+  $("statChords").textContent=uniq.length;
+  $("statChordList").textContent=uniq.join(" · ");
+};
+$("btnCopy").onclick=async()=>{
+  const text=$("progression").textContent;
+  try{ await navigator.clipboard.writeText(text); $("copyMsg").textContent="Copiado."; }
+  catch(e){ $("copyMsg").textContent=text; }
+};
+["Voz","Bateria","Baixo","Guitarra","Piano","Outros"].forEach(name=>{
+  const d=document.createElement("div"); d.className="stem";
+  d.innerHTML="<strong>"+name+'</strong><input type="range" min="0" max="100" value="80" disabled aria-label="Volume de '+name+' (fase 3)"><button class="small" disabled>Mudo</button><button class="small" disabled>Solo</button>';
+  $("stems").appendChild(d);
+});
+
+/* entrada de arquivo */
+const drop=$("drop"), fileInput=$("file");
+$("btnPick").onclick=()=>fileInput.click();
+fileInput.onchange=()=>{ if(fileInput.files[0]) loadFile(fileInput.files[0]); };
+["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) loadFile(f); });
+
+async function loadFile(file){
+  clearError();
+  $("progress").style.display="block"; $("fill").style.width="0%";
+  $("progressText").textContent="Abrindo o arquivo…";
+  try{
+    const buf=await file.arrayBuffer();
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const decoded=await ctx.decodeAudioData(buf.slice(0));
+    const len=decoded.length, mono=new Float32Array(len);
+    for(let ch=0;ch<decoded.numberOfChannels;ch++){
+      const data=decoded.getChannelData(ch);
+      for(let i=0;i<len;i++) mono[i]+=data[i]/decoded.numberOfChannels;
+    }
+    if(objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl=URL.createObjectURL(file);
+    audio.src=objectUrl; audio.playbackRate=1;
+    document.querySelectorAll(".speed").forEach(x=>x.classList.toggle("on",x.dataset.speed==="1"));
+    $("btnPlay").textContent="▶ Tocar";
+    const maxSamples=decoded.sampleRate*600;
+    const samples=len>maxSamples?mono.slice(0,maxSamples):mono;
+    await runAnalysis(file.name+(len>maxSamples?" (primeiros 10 min analisados)":""), samples, decoded.sampleRate);
+    ctx.close();
+  }catch(e){
+    $("progress").style.display="none";
+    showError("Não consegui abrir esse arquivo como áudio. Confira se é um MP3 válido e tente de novo.");
+  }
+}
+
+/* música de demonstração: C – Am – F – G a 96 BPM, gerada no aparelho */
+function midiFreq(m){ return 440*Math.pow(2,(m-69)/12); }
+async function makeDemo(){
+  // síntese direta (sem depender do motor de áudio): C – Am – F – G a 96 BPM
+  const sr=44100, bpm=96, beat=60/bpm, bars=8, duration=bars*4*beat;
+  const mono=new Float32Array(Math.ceil(sr*duration));
+  const chords=[
+    {bass:36, tones:[60,64,67], mel:[72,76,79,76]},
+    {bass:33, tones:[57,60,64], mel:[69,72,76,72]},
+    {bass:41, tones:[57,60,65], mel:[69,72,77,72]},
+    {bass:43, tones:[59,62,67], mel:[71,74,79,74]}
+  ];
+  function tone(freq,t0,dur,vol){
+    const start=Math.floor(t0*sr), n=Math.floor(dur*sr);
+    for(let i=0;i<n&&start+i<mono.length;i++){
+      const t=i/sr, env=Math.min(1,t/0.015)*Math.exp(-3*t/dur);
+      mono[start+i]+=vol*env*(Math.sin(2*Math.PI*freq*t)+0.3*Math.sin(4*Math.PI*freq*t)+0.12*Math.sin(6*Math.PI*freq*t));
+    }
+  }
+  let seed=1234567;
+  function noise(t0,dur,vol){
+    const start=Math.floor(t0*sr), n=Math.floor(dur*sr);
+    for(let i=0;i<n&&start+i<mono.length;i++){
+      seed=(seed*1103515245+12345)%2147483648;
+      mono[start+i]+=vol*(seed/1073741824-1)*(1-i/n);
+    }
+  }
+  for(let bar=0;bar<bars;bar++){
+    const ch=chords[bar%4], barStart=bar*4*beat;
+    for(let b=0;b<4;b++){
+      const t=barStart+b*beat;
+      ch.tones.forEach((m,i)=>tone(midiFreq(m), t+i*0.03, beat*0.95, 0.15));
+      tone(midiFreq(ch.mel[b]), t, beat*0.9, 0.11);
+      if(b===0||b===2) tone(midiFreq(ch.bass), t, beat*1.6, 0.32);
+      if(b===1||b===3) noise(t,0.12,0.13);
+      noise(t,0.04,0.045);
+      noise(t+beat/2,0.03,0.028);
+    }
+  }
+  const fakeBuffer={numberOfChannels:1,length:mono.length,sampleRate:sr,getChannelData:()=>mono};
+  if(objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl=URL.createObjectURL(bufferToWav(fakeBuffer));
+  audio.src=objectUrl; audio.playbackRate=1;
+  $("btnPlay").textContent="▶ Tocar";
+  await runAnalysis("Música de demonstração (C – Am – F – G, 96 BPM — confira se ele acerta)", mono, sr);
+}
+function bufferToWav(buffer){
+  const ch=buffer.numberOfChannels, len=buffer.length, sr=buffer.sampleRate;
+  const bytes=44+len*ch*2, ab=new ArrayBuffer(bytes), v=new DataView(ab);
+  const wstr=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
+  wstr(0,"RIFF"); v.setUint32(4,bytes-8,true); wstr(8,"WAVEfmt ");
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,ch,true);
+  v.setUint32(24,sr,true); v.setUint32(28,sr*ch*2,true); v.setUint16(32,ch*2,true); v.setUint16(34,16,true);
+  wstr(36,"data"); v.setUint32(40,len*ch*2,true);
+  const chans=[]; for(let c=0;c<ch;c++) chans.push(buffer.getChannelData(c));
+  let off=44;
+  for(let i=0;i<len;i++) for(let c=0;c<ch;c++){
+    const s=Math.max(-1,Math.min(1,chans[c][i]));
+    v.setInt16(off, s<0?s*0x8000:s*0x7FFF, true); off+=2;
+  }
+  return new Blob([ab],{type:"audio/wav"});
+}
+$("btnDemo").onclick=makeDemo;
+if(new URLSearchParams(location.search).get("demo")==="1") makeDemo();
+</script>
+</body>
+</html>
