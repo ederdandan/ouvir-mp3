@@ -13,9 +13,9 @@ Simulador para validar a ideia de reconhecer, a partir de um MP3, o **tom, o and
 3. Toque num acorde da linha do tempo para ouvir daquele ponto; a bolinha indica a confiança (verde alta, amarela média, vermelha confira de ouvido). Acorde errado dá para corrigir na própria tela.
 4. Use 0,5× / 0,75× para tirar de ouvido sem mudar o tom, e o loop A–B para repetir um trecho.
 
-## Estado (v0.2)
+## Estado (v0.3)
 
-- **Fase 1 — funcionando:** tom provável (com relativo maior/menor), BPM, grade de batidas e acordes com confiança (inclusive baixo trocado, tipo Cm/Eb), em quatro visões — **Mixer** (trilhas + estudo com velocidade e loop A–B), **Cifra** (transposição e letra colada encaixada sob os acordes), **Compassos** (grade de 4 tempos por compasso) e **Diagramas** (acorde atual e próximo no violão, correção manual e progressão). Transporte fixo e **metrônomo inteligente** (volume, L&R, subdivisão 0,5×/1×/2×, ajuste de BPM e voltar ao original). Motor clássico de análise de sinal (croma + baixo + pulso), rodando 100% no navegador.
+- **Fase 1 — funcionando:** tom provável (com relativo maior/menor), BPM, grade de batidas e acordes com confiança (inclusive baixo trocado, tipo Cm/Eb), em quatro visões — **Mixer** (trilhas + estudo com velocidade e loop A–B), **Cifra** (transposição e letra colada encaixada sob os acordes), **Compassos** (grade de 4 tempos por compasso) e **Diagramas** (acorde atual e próximo no violão, correção manual e progressão). Transporte fixo e **metrônomo inteligente** (volume, L&R, subdivisão 0,5×/1×/2×, ajuste de BPM e voltar ao original). Motor clássico de análise de sinal (croma + baixo + pulso), rodando 100% no navegador. **PWA instalável** (tela cheia, offline depois da primeira abertura) com Ajustes de tamanho de letra, tema e buscar atualização.
 - **Fase 2 — planejada:** letra com tempos, reconhecida da voz separada (Whisper no navegador).
 - **Fase 3 — planejada:** separação de instrumentos (voz, bateria, baixo, guitarra, piano, outros) com mixer de trilhas, mirando PC primeiro.
 

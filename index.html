@@ -3,18 +3,27 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.2</title>
+<title>Ouvir MP3 — simulador v0.3</title>
+<meta name="theme-color" content="#10131c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 <style>
   :root{--bg:#10131c;--card:#1a1f2e;--card2:#232a3f;--cell:#2a3049;--text:#f4f6fc;--muted:#9aa5bf;
     --accent:#ffb340;--teal:#2dd4bf;--ok:#37d67a;--warn:#ffd166;--bad:#ff6b6b;--border:#2e3752;--radius:16px}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45}
-  .wrap{max-width:900px;margin:0 auto;padding:14px 14px 210px}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.4}
+  body.light{--bg:#f4f5f9;--card:#ffffff;--card2:#e9ecf4;--cell:#e2e7f2;--text:#161a26;--muted:#5a6478;--border:#ccd3e2}
+  body.playing #pageHead,body.playing .sub{display:none}
+  .wrap{max-width:900px;margin:0 auto;padding:10px 12px 172px}
   header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-  h1{font-size:1.5rem;margin:0}
+  h1{font-size:1.25rem;margin:0}
   .badge{background:var(--card2);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:.82rem}
-  .sub{color:var(--muted);margin:6px 0 16px}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+  .sub{color:var(--muted);margin:4px 0 12px;font-size:.93rem}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin-bottom:10px}
   .drop{border:2px dashed var(--border);border-radius:var(--radius);padding:24px 16px;text-align:center;background:var(--card)}
   .drop.over{border-color:var(--accent)}
   .drop p{margin:0 0 14px;color:var(--muted)}
@@ -31,21 +40,23 @@
   .progress p{color:var(--muted);margin:8px 0 0;font-size:.92rem}
   .hidden{display:none!important}
   .error{background:#3a1d24;border:1px solid var(--bad);color:#ffd7d7;border-radius:12px;padding:12px 14px;margin-top:12px}
-  .songhead{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
-  .songname{font-weight:800;font-size:1.12rem;word-break:break-word}
-  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-  .chip{background:var(--card2);border:1px solid var(--border);border-radius:999px;padding:3px 11px;font-size:.85rem;color:var(--muted)}
+  .songhead{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;margin-bottom:8px}
+  .songhead>div{min-width:0}
+  #btnChange{flex:0 0 auto}
+  .songname{font-weight:800;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
+  .chips{display:flex;flex-wrap:nowrap;gap:6px;margin-top:5px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .chip{background:var(--card2);border:1px solid var(--border);border-radius:999px;padding:2px 9px;font-size:.78rem;color:var(--muted);white-space:nowrap}
   .chip b{color:var(--text)}
   .strip{display:flex;gap:5px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:thin}
-  .seg{flex:0 0 auto;background:var(--cell);border-radius:10px;padding:9px 10px;text-align:center;cursor:pointer;min-width:62px}
-  .seg .ch{font-weight:800;font-size:1.08rem}
+  .seg{flex:0 0 auto;background:var(--cell);border-radius:10px;padding:7px 8px;text-align:center;cursor:pointer;min-width:54px}
+  .seg .ch{font-weight:800;font-size:1rem}
   .seg .tm{color:var(--muted);font-size:.74rem;font-variant-numeric:tabular-nums}
   .seg .dot{width:8px;height:8px;border-radius:50%;margin:5px auto 0}
   .seg.active{background:#fff;color:#111}
   .seg.active .tm{color:#555}
   .seg.selected{outline:2px solid var(--teal)}
-  canvas#wave{width:100%;height:84px;display:block;background:var(--card2);border-radius:12px;cursor:pointer}
-  .stem{display:grid;grid-template-columns:118px 1fr auto;gap:12px;align-items:center;padding:13px 2px;border-bottom:1px solid var(--border)}
+  canvas#wave{width:100%;height:64px;display:block;background:var(--card2);border-radius:12px;cursor:pointer}
+  .stem{display:grid;grid-template-columns:104px 1fr auto;gap:10px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--border)}
   .stem:last-child{border-bottom:none}
   .stem .nm{font-weight:700;display:flex;align-items:center;gap:8px}
   .stem .ic{width:30px;height:30px;border-radius:9px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:.78rem;font-weight:800;color:var(--teal);flex:0 0 30px}
@@ -56,9 +67,9 @@
   .studyrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
   .cifraline{padding:12px 10px;border-radius:12px;margin-bottom:4px;cursor:pointer}
   .cifraline.active{background:var(--card2)}
-  .cifraline .chords{color:var(--teal);font-weight:800;font-size:1.05rem;letter-spacing:.02em;min-height:1.4em}
+  .cifraline .chords{color:var(--teal);font-weight:800;font-size:.98rem;letter-spacing:.02em;min-height:1.35em}
   .cifraline .chords .cur{color:var(--accent)}
-  .cifraline .lyric{font-size:1.45rem;font-weight:700;line-height:1.3}
+  .cifraline .lyric{font-size:1.18rem;font-weight:700;line-height:1.3}
   .cifraline.active .lyric{color:#fff}
   .cifraline:not(.active) .lyric{color:var(--muted)}
   textarea{width:100%;min-height:110px;background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px;font:inherit}
@@ -67,32 +78,32 @@
   .bar{margin-bottom:14px}
   .barnum{color:var(--muted);font-size:.85rem;margin-bottom:4px}
   .cells{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
-  .cell{background:var(--cell);border-radius:10px;min-height:58px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.15rem;cursor:pointer;padding:6px 2px;text-align:center}
+  .cell{background:var(--cell);border-radius:10px;min-height:48px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1rem;cursor:pointer;padding:5px 2px;text-align:center}
   .cell.cont{color:var(--muted);font-weight:600;font-size:.95rem}
   .cell.active{background:#fff;color:#111}
   .barlyric{text-align:center;color:var(--muted);font-weight:600;margin-top:5px}
   .diagwrap{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
   @media(max-width:560px){.diagwrap{grid-template-columns:1.15fr .85fr}}
   .diagbox{text-align:center}
-  .diagbox .big{font-size:2.1rem;font-weight:800;margin-bottom:8px}
+  .diagbox .big{font-size:1.7rem;font-weight:800;margin-bottom:6px}
   .diagbox.next{opacity:.55}
   .diagbox.next .big{font-size:1.6rem}
   .diagbox svg{background:#f7f7f2;border-radius:14px;max-width:100%;height:auto}
   .editrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
   select{font:inherit;background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px;min-height:44px}
   .prog{font-size:1.12rem;font-weight:700;line-height:1.9;word-break:break-word}
-  .dock{position:fixed;left:0;right:0;bottom:0;background:rgba(16,19,28,.97);border-top:1px solid var(--border);padding:8px 14px calc(8px + env(safe-area-inset-bottom));z-index:20}
+  .dock{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--border);padding:5px 12px calc(6px + env(safe-area-inset-bottom));z-index:20}
   .dockin{max-width:900px;margin:0 auto}
   .seekrow{display:flex;align-items:center;gap:10px}
   .seekrow .t{color:var(--muted);font-variant-numeric:tabular-nums;font-size:.88rem;min-width:38px}
   .seekrow .t:last-child{text-align:right}
-  .transport{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0 8px}
+  .transport{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:0 0 5px}
   .transport button{background:none;border:none;font-size:1.05rem;padding:10px 12px;min-height:52px;border-radius:14px}
-  .transport button.play{background:var(--accent);color:#1a1206;font-size:1.35rem;width:68px;height:56px;border-radius:18px;font-weight:800}
+  .transport button.play{background:var(--accent);color:#1a1206;font-size:1.25rem;width:60px;height:50px;border-radius:16px;font-weight:800}
   .transport button.lbl{font-size:.82rem;color:var(--muted);font-weight:700;white-space:nowrap;padding:10px 6px}
   .transport button.lbl.on{color:var(--teal);outline:none}
   .bottomnav{display:flex;gap:6px;background:var(--card);border:1px solid var(--border);border-radius:999px;padding:5px}
-  .bottomnav button{flex:1;border:none;background:none;border-radius:999px;padding:11px 4px;font-weight:700;color:var(--muted);min-height:48px;font-size:.95rem}
+  .bottomnav button{flex:1;border:none;background:none;border-radius:999px;padding:9px 2px;font-weight:700;color:var(--muted);min-height:44px;font-size:.9rem}
   .bottomnav button.on{background:var(--teal);color:#06231f}
   .sheet{position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--border);border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));z-index:30;max-width:900px;margin:0 auto;box-shadow:0 -12px 40px rgba(0,0,0,.5)}
   .sheet h2{margin:0 0 14px;font-size:1.25rem;text-align:center}
@@ -117,9 +128,13 @@
 </head>
 <body>
 <div class="wrap">
-  <header>
+  <header id="pageHead">
     <h1>Ouvir MP3</h1>
-    <span class="badge">simulador v0.2 · nada é enviado</span>
+    <span style="display:flex;gap:6px;align-items:center">
+      <span class="badge">v0.3 · nada é enviado</span>
+      <button class="small hidden" id="btnInstall">Instalar app</button>
+      <button class="small" id="btnSettings">Ajustes</button>
+    </span>
   </header>
   <p class="sub">Suba um MP3 e ele reconhece <strong>tom, BPM, batidas e acordes</strong> no seu aparelho, em quatro visões: mixer, cifra, compassos e diagramas.</p>
 
@@ -251,6 +266,26 @@
   <button class="close primary" id="metroClose">Fechar</button>
 </div>
 
+<div class="sheet hidden" id="settingsSheet" role="dialog" aria-label="Ajustes">
+  <h2>Ajustes</h2>
+  <div class="row"><label>Tamanho da letra</label>
+    <div class="subdiv" id="fontBtns">
+      <button data-font="14">P</button><button data-font="15" class="on">M</button><button data-font="17">G</button>
+    </div>
+  </div>
+  <div class="row"><label>Tema</label>
+    <div class="subdiv" id="themeBtns">
+      <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
+    </div>
+  </div>
+  <div class="row"><label>Versão</label><strong>v0.3</strong>
+    <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
+  </div>
+  <p class="note" id="updateMsg"></p>
+  <button class="close" id="btnInstall2">Instalar como aplicativo</button>
+  <p class="note">Instalado, ele abre em tela cheia, sem a barra do navegador, e funciona offline depois da primeira abertura. Se o botão não instalar direto, use o menu do navegador: “Adicionar à tela inicial”.</p>
+  <button class="close primary" id="settingsClose">Fechar</button>
+</div>
 <audio id="audio" preload="auto"></audio>
 <script>
 "use strict";
@@ -502,6 +537,7 @@ async function runAnalysis(name, samples, sampleRate){
   selected=-1; loopA=loopB=null; transpose=0; lyricsLines=[]; lastSegIdx=-2;
   metro.original=metro.bpm=Math.round(result.bpm); updateMetroUI(); updateLoopLabel();
   $("drop").classList.add("hidden");
+  document.body.classList.add("playing");
   renderAll(name);
   $("result").classList.remove("hidden");
   $("dock").classList.remove("hidden");
@@ -947,6 +983,46 @@ function bufferToWav(buffer){
   return new Blob([ab],{type:"audio/wav"});
 }
 $("btnDemo").onclick=makeDemo;
+/* PWA: instalar, offline e atualização */
+let installPrompt=null;
+window.addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault(); installPrompt=e;
+  $("btnInstall").classList.remove("hidden");
+});
+async function doInstall(){
+  if(installPrompt){ installPrompt.prompt(); await installPrompt.userChoice; installPrompt=null; $("btnInstall").classList.add("hidden"); }
+  else $("updateMsg").textContent="Use o menu do navegador e toque em “Adicionar à tela inicial”.";
+}
+$("btnInstall").onclick=doInstall;
+$("btnInstall2").onclick=doInstall;
+let swReg=null;
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").then(r=>{ swReg=r; }).catch(()=>{});
+}
+$("btnUpdate").onclick=async()=>{
+  $("updateMsg").textContent="Procurando versão nova…";
+  try{
+    if(swReg) await swReg.update();
+    const keys=await caches.keys();
+    await Promise.all(keys.map(k=>caches.delete(k)));
+    $("updateMsg").textContent="Atualizando…";
+    location.reload();
+  }catch(e){ location.reload(); }
+};
+/* ajustes: fonte e tema, salvos no aparelho */
+function applySettings(){
+  const font=localStorage.getItem("ouvirmp3-font")||"15";
+  const theme=localStorage.getItem("ouvirmp3-theme")||"dark";
+  document.body.style.fontSize=font+"px";
+  document.body.classList.toggle("light",theme==="light");
+  document.querySelectorAll("#fontBtns button").forEach(b=>b.classList.toggle("on",b.dataset.font===font));
+  document.querySelectorAll("#themeBtns button").forEach(b=>b.classList.toggle("on",b.dataset.theme===theme));
+}
+document.querySelectorAll("#fontBtns button").forEach(b=>b.onclick=()=>{ localStorage.setItem("ouvirmp3-font",b.dataset.font); applySettings(); });
+document.querySelectorAll("#themeBtns button").forEach(b=>b.onclick=()=>{ localStorage.setItem("ouvirmp3-theme",b.dataset.theme); applySettings(); });
+$("btnSettings").onclick=()=>$("settingsSheet").classList.remove("hidden");
+$("settingsClose").onclick=()=>$("settingsSheet").classList.add("hidden");
+applySettings();
 const params=new URLSearchParams(location.search);
 if(params.get("demo")==="1"){
   makeDemo().then(()=>{ const v=params.get("view"); if(v) showView(v);
