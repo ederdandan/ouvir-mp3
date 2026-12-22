@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.4</title>
+<title>Ouvir MP3 — simulador v0.5</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -134,7 +134,10 @@
   #search{width:100%;background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:11px 12px;font:inherit;margin-top:8px}
   .songrow{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--border);cursor:pointer;text-align:left}
   .songrow:last-child{border-bottom:none}
-  .cover{width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,#2a3358,#173f3a);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent);font-size:1rem}
+  .cover{width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,#2a3358,#173f3a);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent);font-size:1rem;overflow:hidden;flex:0 0 52px}
+  .cover img{width:100%;height:100%;object-fit:cover;display:block}
+  .songrow .acts{display:flex;gap:2px;align-items:center}
+  .songrow .capabtn{background:none;border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:6px 10px;min-height:38px;font-size:.82rem;font-weight:700}
   .songrow .t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .songrow .s{color:var(--muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .songrow .del{background:none;border:none;color:var(--muted);font-size:1.15rem;padding:8px;min-height:44px}
@@ -148,7 +151,7 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v0.4 · nada é enviado</span>
+      <span class="badge">v0.5 · nada é enviado</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
@@ -179,7 +182,8 @@
 
   <main id="result" class="hidden">
     <div class="songhead">
-      <div>
+      <div class="cover hidden" id="playerCover"></div>
+      <div style="flex:1">
         <div class="songname" id="songName"></div>
         <div class="chips" id="chips"></div>
       </div>
@@ -303,7 +307,7 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v0.4</strong>
+  <div class="row"><label>Versão</label><strong>v0.5</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
@@ -533,7 +537,7 @@ const NOTE_FLAT=["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
 const $=id=>document.getElementById(id);
 const audio=$("audio");
 let result=null, peaks=null, selected=-1, loopA=null, loopB=null, objectUrl=null;
-let transpose=0, lyricsLines=[], lastSegIdx=-2, seeking=false, currentName="";
+let transpose=0, lyricsLines=[], lastSegIdx=-2, seeking=false, currentName="", currentId=null, coverUrls=[];
 const metro={on:false,bpm:96,original:96,subdiv:1,vol:0.7,pan:0,ctx:null,gain:null,panner:null,nextClick:0,clickIdx:0};
 
 function fmt(t){ t=Math.max(0,t||0); const m=Math.floor(t/60), s=Math.floor(t%60); return m+":"+String(s).padStart(2,"0"); }
@@ -580,6 +584,11 @@ function computePeaks(samples,buckets){
   for(let i=0;i<buckets;i++){ let m=0; const start=i*step;
     for(let j=0;j<step;j+=16){ const v=Math.abs(samples[start+j]||0); if(v>m)m=v; } out[i]=m; }
   return out;
+}
+function setPlayerCover(blob){
+  const box=$("playerCover");
+  if(blob){ box.innerHTML=""; const img=document.createElement("img"); img.src=URL.createObjectURL(blob); img.alt="Capa"; box.appendChild(img); box.classList.remove("hidden"); }
+  else { box.innerHTML=""; box.classList.add("hidden"); }
 }
 function renderAll(name){
   $("songName").textContent=name;
@@ -947,9 +956,10 @@ async function loadFile(file){
     $("btnPlay").textContent="▶";
     const maxSamples=decoded.sampleRate*600;
     const samples=len>maxSamples?mono.slice(0,maxSamples):mono;
-    const songName=file.name.replace(/\.[^.]+$/,"");
+    const meta=parseID3(buf);
+    const songName=meta.title||file.name.replace(/\.[^.]+$/,"");
     const res=await runAnalysis(songName+(len>maxSamples?" (primeiros 10 min)":""),samples,decoded.sampleRate);
-    if(res) saveSong(file,songName).catch(()=>{});
+    if(res){ setPlayerCover(meta.cover); saveSong(file,songName,meta.cover,meta.artist,meta.album).catch(()=>{}); }
     ctx.close();
   }catch(e){
     $("progress").style.display="none";
@@ -1075,12 +1085,13 @@ async function idbTx(mode,fn){
     tx.onerror=()=>reject(tx.error);
   });
 }
-async function saveSong(file,name){
-  await idbTx("readwrite",store=>store.add({
-    name, date:Date.now(), blob:file,
+async function saveSong(file,name,cover,artist,album){
+  const id=await idbTx("readwrite",store=>store.add({
+    name, date:Date.now(), blob:file, cover:cover||null, artist:artist||"", album:album||"", coverIdx:0,
     duration:result.duration, bpm:result.bpm, keyName:result.key.name,
     result:JSON.parse(JSON.stringify(result)), peaks:Array.from(peaks)
   }));
+  currentId=id;
   renderLibrary();
 }
 async function renderLibrary(){
@@ -1093,14 +1104,26 @@ async function renderLibrary(){
   $("libCount").textContent="Todas ("+songs.length+")";
   $("libEmpty").classList.toggle("hidden",songs.length>0);
   const box=$("library"); box.innerHTML="";
+  coverUrls.forEach(u=>URL.revokeObjectURL(u)); coverUrls=[];
   songs.forEach(sg=>{
     const d=document.createElement("div"); d.className="songrow";
     const initials=sg.name.replace(/[^A-Za-zÀ-ÿ0-9 ]/g,"").split(" ").filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"♪";
     d.innerHTML='<div class="cover">'+initials+'</div><div style="min-width:0"><div class="t"></div><div class="s">'+
-      sg.keyName+" · "+Math.round(sg.bpm)+" BPM · "+fmt(sg.duration)+" · "+new Date(sg.date).toLocaleDateString("pt-BR")+
-      '</div></div><button class="del" aria-label="Apagar da biblioteca">🗑</button>';
+      (sg.artist?sg.artist+" · ":"")+sg.keyName+" · "+Math.round(sg.bpm)+" BPM · "+fmt(sg.duration)+
+      '</div></div><div class="acts"><button class="capabtn">Capa</button><button class="del" aria-label="Apagar da biblioteca">🗑</button></div>';
+    if(sg.cover){
+      const url=URL.createObjectURL(sg.cover); coverUrls.push(url);
+      d.querySelector(".cover").innerHTML='<img alt="Capa de '+sg.name.replace(/"/g,"")+'">';
+      d.querySelector(".cover img").src=url;
+    }
     d.querySelector(".t").textContent=sg.name;
     d.onclick=()=>openSong(sg);
+    d.querySelector(".capabtn").onclick=async e=>{
+      e.stopPropagation();
+      const btn=e.currentTarget; btn.textContent="Buscando…"; btn.disabled=true;
+      try{ await buscarCapa(sg); }
+      catch(err){ btn.textContent="Sem capa"; setTimeout(renderLibrary,1600); }
+    };
     d.querySelector(".del").onclick=async e=>{
       e.stopPropagation();
       if(confirm("Apagar “"+sg.name+"” da biblioteca?")){
@@ -1119,7 +1142,8 @@ function openSong(sg){
   result=sg.result; peaks=new Float32Array(sg.peaks);
   selected=-1; loopA=loopB=null; transpose=0; lyricsLines=[]; lastSegIdx=-2;
   metro.original=metro.bpm=Math.round(result.bpm); updateMetroUI(); updateLoopLabel();
-  currentName=sg.name;
+  currentName=sg.name; currentId=sg.id;
+  setPlayerCover(sg.cover);
   $("drop").classList.add("hidden");
   document.body.classList.add("playing");
   renderAll(sg.name);
@@ -1186,6 +1210,83 @@ $("btnRecord").onclick=async()=>{
   const tickRec=()=>{ $("recordLabel").textContent="Parar · "+fmt((Date.now()-recStart)/1000); };
   tickRec(); recTimer=setInterval(tickRec,500);
 };
+/* ===== CAPA START: metadados ID3 e busca de capa pelo nome ===== */
+function parseID3(buf){
+  const out={title:"",artist:"",album:"",cover:null};
+  try{
+    const b=new Uint8Array(buf);
+    if(b.length<10||b[0]!==0x49||b[1]!==0x44||b[2]!==0x33) return out;
+    const ver=b[3];
+    const tagSize=((b[6]&0x7f)<<21)|((b[7]&0x7f)<<14)|((b[8]&0x7f)<<7)|(b[9]&0x7f);
+    let pos=10; const end=Math.min(b.length,10+tagSize);
+    const decodeText=(bytes,enc)=>{
+      try{
+        if(enc===3) return new TextDecoder("utf-8").decode(bytes).replace(/\0+$/,"");
+        if(enc===1) return new TextDecoder("utf-16").decode(bytes).replace(/\0+$/,"");
+        return new TextDecoder("iso-8859-1").decode(bytes).replace(/\0+$/,"");
+      }catch(e){ return ""; }
+    };
+    while(pos+10<=end){
+      const id=String.fromCharCode(b[pos],b[pos+1],b[pos+2],b[pos+3]);
+      if(!/^[A-Z0-9]{4}$/.test(id)) break;
+      let size;
+      if(ver>=4) size=((b[pos+4]&0x7f)<<21)|((b[pos+5]&0x7f)<<14)|((b[pos+6]&0x7f)<<7)|(b[pos+7]&0x7f);
+      else size=(b[pos+4]<<24)|(b[pos+5]<<16)|(b[pos+6]<<8)|b[pos+7];
+      const start=pos+10;
+      if(size<=0||start+size>b.length) break;
+      const frame=b.subarray(start,start+size);
+      if(id==="TIT2"||id==="TPE1"||id==="TALB"){
+        const text=decodeText(frame.subarray(1),frame[0]).trim();
+        if(id==="TIT2") out.title=text;
+        if(id==="TPE1") out.artist=text;
+        if(id==="TALB") out.album=text;
+      }else if(id==="APIC"){
+        const enc=frame[0];
+        let i=1; while(i<frame.length&&frame[i]!==0) i++;
+        const mime=decodeText(frame.subarray(1,i),0)||"image/jpeg";
+        i+=2; // pula o zero do mime e o tipo da imagem
+        if(enc===1||enc===2){ while(i+1<frame.length&&!(frame[i]===0&&frame[i+1]===0)) i+=2; i+=2; }
+        else { while(i<frame.length&&frame[i]!==0) i++; i++; }
+        if(i<frame.length) out.cover=new Blob([frame.subarray(i)],{type:mime});
+      }
+      pos=start+size;
+    }
+  }catch(e){}
+  return out;
+}
+function cleanTitle(name){
+  return name.replace(/_/g," ").replace(/\b(v\d+|remix|ao vivo|official|audio|video|lyric)\b/gi,"")
+    .replace(/\s+/g," ").trim();
+}
+async function buscarCapa(sg){
+  const term=cleanTitle(sg.name)+(sg.artist?" "+sg.artist:"");
+  let blob=null, source="";
+  const itunes=await fetch("https://itunes.apple.com/search?term="+encodeURIComponent(term)+"&media=music&limit=5&country=BR")
+    .then(r=>r.json()).catch(()=>null);
+  const results=itunes&&itunes.results?itunes.results.filter(r=>r.artworkUrl100):[];
+  if(results.length){
+    const pick=results[(sg.coverIdx||0)%results.length];
+    const url=pick.artworkUrl100.replace("100x100","600x600");
+    blob=await fetch(url).then(r=>{ if(!r.ok) throw new Error("capa"); return r.blob(); });
+    source=pick.artistName+" — "+pick.collectionName;
+    sg.artist=sg.artist||pick.artistName; sg.album=pick.collectionName;
+  }else{
+    const mb=await fetch("https://musicbrainz.org/ws/2/release/?query="+encodeURIComponent('release:"'+cleanTitle(sg.name)+'"')+"&fmt=json&limit=5")
+      .then(r=>r.json()).catch(()=>null);
+    const rel=mb&&mb.releases&&mb.releases[0];
+    if(rel){
+      blob=await fetch("https://coverartarchive.org/release/"+rel.id+"/front-250")
+        .then(r=>{ if(!r.ok) throw new Error("capa"); return r.blob(); });
+      source=rel.title;
+    }
+  }
+  if(!blob) throw new Error("sem capa");
+  sg.cover=blob; sg.coverIdx=(sg.coverIdx||0)+1; sg.coverSource=source;
+  await idbTx("readwrite",store=>store.put(sg));
+  if(currentId===sg.id) setPlayerCover(blob);
+  renderLibrary();
+}
+/* ===== CAPA END ===== */
 const params=new URLSearchParams(location.search);
 if(params.get("demo")==="1"){
   makeDemo().then(()=>{ const v=params.get("view"); if(v) showView(v);
