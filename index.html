@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.12</title>
+<title>Ouvir MP3 — simulador v0.13</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -153,7 +153,7 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v0.12 · nada é enviado</span>
+      <span class="badge">v0.13 · nada é enviado</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
@@ -343,7 +343,7 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v0.12</strong>
+  <div class="row"><label>Versão</label><strong>v0.13</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
@@ -1607,6 +1607,8 @@ $("btnStems").onclick=async()=>{
     setStemsUI(false,"Não consegui preparar o áudio desta música para separar.",0);
     return;
   }
+  const coarse=window.matchMedia&&matchMedia("(pointer:coarse)").matches;
+  const attempt=threads=>{
   if(stemsWorker) stemsWorker.terminate();
   stemsStartedAt=0;
   stemPartials=null;
@@ -1671,14 +1673,24 @@ $("btnStems").onclick=async()=>{
       keepAwake(false);
       setStemsUI(false,"Instrumentos separados! Use os sliders, Mudo e Solo de cada trilha, os atalhos Karaokê/Só a voz, ou baixe cada trilha em WAV no ⬇. As trilhas ficam nesta sessão; pra guardar, baixe as que quiser.",1);
     }else if(m.type==="error"){
+      if(threads>1&&/abort|memory|oom/i.test(m.message)){
+        setStemsUI(true,"A memória apertou com "+threads+" núcleos. Tentando de novo com "+(threads-1)+"…",0.1);
+        attempt(threads-1);
+        return;
+      }
       keepAwake(false);
-      setStemsUI(false,"A separação falhou ("+m.message+"). No celular pode ser memória: tente o teste de 1 minuto ou o PC.",0);
+      setStemsUI(false,"A separação falhou ("+m.message+"). Tente fechar outras abas, o teste de 1 minuto ou o PC.",0);
     }
   };
   stemsWorker.onerror=()=>{
+    if(threads>1){ attempt(threads-1); return; }
+    keepAwake(false);
     setStemsUI(false,"Não consegui carregar o modelo de separação. Confira a internet e tente de novo.",0);
   };
-  stemsWorker.postMessage({left,right,hopRatio:$("stemsQuality").value==="qualidade"?0.5:0.75},[left.buffer,right.buffer]);
+  const l=left.slice(), r=right.slice();
+  stemsWorker.postMessage({left:l,right:r,threads,hopRatio:$("stemsQuality").value==="qualidade"?0.5:0.75},[l.buffer,r.buffer]);
+  };
+  attempt(coarse?2:4);
 };
 if(window.matchMedia&&matchMedia("(pointer:coarse)").matches) $("stemsScope").value="60";
 const params=new URLSearchParams(location.search);

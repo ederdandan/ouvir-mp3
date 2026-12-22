@@ -74,7 +74,8 @@ async function loadModel() {
 }
 
 self.onmessage = async (e) => {
-  const { left, right, hopRatio } = e.data;
+  const { left, right, hopRatio, threads } = e.data;
+  if (threads) ort.env.wasm.numThreads = threads;
   try {
     const sess = await loadModel();
     const len = left.length;
