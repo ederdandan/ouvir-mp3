@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.14</title>
+<title>Ouvir MP3 — simulador v0.15</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -153,7 +153,7 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v0.14 · nada é enviado</span>
+      <span class="badge">v0.15 · nada é enviado</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
@@ -195,31 +195,7 @@
 
     <section class="card view" id="view-mixer">
       <canvas id="wave" width="1000" height="168" aria-label="Forma de onda, toque para pular"></canvas>
-      <div class="studyrow" style="margin:8px 0 4px">
-        <button class="small primary" id="btnStems">Separar instrumentos</button>
-        <select id="stemsScope" aria-label="Quanto separar" style="min-height:40px;max-width:100%">
-          <option value="60">Primeiro 1 minuto (teste rápido)</option>
-          <option value="0" selected>Música toda</option>
-        </select>
-        <select id="stemsMode" aria-label="O que separar" style="min-height:40px;max-width:100%">
-          <option value="6" selected>6 trilhas: voz, bateria, baixo, guitarra, piano, outros</option>
-          <option value="4">4 trilhas: voz, bateria, baixo, outros</option>
-          <option value="2">Voz e instrumental (karaokê)</option>
-        </select>
-        <select id="stemsQuality" aria-label="Qualidade da separação" style="min-height:40px;max-width:100%">
-          <option value="rapida" selected>Rápida (recomendado no celular)</option>
-          <option value="qualidade">Qualidade máxima (mais lenta)</option>
-        </select>
-        <button class="small hidden" id="btnStemsCancel">Cancelar</button>
-      </div>
-      <div class="progress hidden" id="stemsProgress"><div id="stemsBar"></div></div>
-      <p class="note" id="stemsStatus">Separa voz, bateria, baixo, guitarra, piano e outros no próprio aparelho. Na primeira vez baixa o modelo de 136 MB (prefira Wi-Fi) e fica guardado. No PC é rápido; no celular é experimental e pode demorar vários minutos — comece pelo teste de 1 minuto.</p>
-      <div class="studyrow hidden" id="stemsPresets" style="margin:4px 0">
-        <button class="small" id="presetKaraoke">Karaokê (sem voz)</button>
-        <button class="small" id="presetVoice">Só a voz</button>
-        <button class="small" id="presetAll">Tudo</button>
-      </div>
-      <div id="stems" style="margin-top:8px"></div>
+      <p class="note">Separação de instrumentos fica no aplicativo Android. Aqui na web: cifra, compassos, diagramas, metrônomo e letra.</p>
       <h3>Estudo</h3>
       <div class="studyrow">
         <span class="note">Velocidade:</span>
@@ -302,7 +278,7 @@
       <button class="lbl" id="btnTrans">♯ Transpor</button>
     </div>
     <nav class="bottomnav" aria-label="Visões">
-      <button data-view="mixer" class="on">Mixer</button>
+      <button data-view="mixer" class="on">Estudo</button>
       <button data-view="cifra">Cifra</button>
       <button data-view="compassos">Compassos</button>
       <button data-view="diagramas">Diagramas</button>
@@ -343,7 +319,7 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v0.14</strong>
+  <div class="row"><label>Versão</label><strong>v0.15</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
@@ -752,7 +728,7 @@ function rateAll(r){
   Object.values(stemState.audios).forEach(a=>{ a.playbackRate=r; });
 }
 function renderStems(){
-  const box=$("stems"); box.innerHTML="";
+  const box=$("stems"); if(!box) return; box.innerHTML="";
   const visible=STEM_MODES[stemState.mode]||STEM_MODES["6"];
   STEMS.filter(st=>st.real||visible.includes(st.name)).forEach(st=>{
     const ready=st.real||stemState.ready;
@@ -1553,146 +1529,6 @@ $("btnWhisper").onclick=async()=>{
   };
   whisperWorker.postMessage({model,audio:samples16k},[samples16k.buffer]);
 };
-/* fase 3: separação de instrumentos */
-let stemsWorker=null, stemsStartedAt=0, wakeLock=null, stemPartials=null;
-async function keepAwake(on){
-  try{
-    if(on&&navigator.wakeLock) wakeLock=await navigator.wakeLock.request("screen");
-    else if(!on&&wakeLock){ await wakeLock.release(); wakeLock=null; }
-  }catch(e){}
-}
-async function askPersistentStorage(){
-  try{ if(navigator.storage&&navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
-}
-function wavBlob(pcm,length){
-  const buf=new ArrayBuffer(44+pcm.byteLength);
-  const v=new DataView(buf);
-  const wstr=(o,t)=>{ for(let i=0;i<t.length;i++) v.setUint8(o+i,t.charCodeAt(i)); };
-  wstr(0,"RIFF"); v.setUint32(4,36+pcm.byteLength,true); wstr(8,"WAVEfmt ");
-  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,2,true);
-  v.setUint32(24,44100,true); v.setUint32(28,44100*4,true); v.setUint16(32,4,true); v.setUint16(34,16,true);
-  wstr(36,"data"); v.setUint32(40,pcm.byteLength,true);
-  new Uint8Array(buf,44).set(new Uint8Array(pcm.buffer,pcm.byteOffset,pcm.byteLength));
-  return new Blob([buf],{type:"audio/wav"});
-}
-function setStemsUI(running,status,frac){
-  $("btnStems").disabled=running;
-  $("btnStemsCancel").classList.toggle("hidden",!running);
-  $("stemsProgress").classList.toggle("hidden",!running);
-  if(status) $("stemsStatus").textContent=status;
-  if(frac!=null) $("stemsBar").style.width=Math.round(Math.max(0,Math.min(1,frac))*100)+"%";
-}
-$("btnStemsCancel").onclick=()=>{
-  if(stemsWorker){ stemsWorker.terminate(); stemsWorker=null; }
-  keepAwake(false);
-  setStemsUI(false,"Separação cancelada. O modelo já baixado continua guardado.",0);
-};
-$("presetKaraoke").onclick=()=>{ stemState.mute={Voz:true}; stemState.solo={}; renderStems(); };
-$("presetVoice").onclick=()=>{ stemState.solo={Voz:true}; stemState.mute={}; renderStems(); };
-$("presetAll").onclick=()=>{ stemState.mute={}; stemState.solo={}; renderStems(); };
-$("btnStems").onclick=async()=>{
-  if(!currentBlob){ setStemsUI(false,"Abra uma música primeiro."); return; }
-  const scope=Number($("stemsScope").value);
-  keepAwake(true); askPersistentStorage();
-  setStemsUI(true,"Preparando o áudio em estéreo…",0.02);
-  let left,right;
-  try{
-    const buf=await currentBlob.arrayBuffer();
-    const ctx=new OfflineAudioContext(2,44100,44100);
-    const decoded=await ctx.decodeAudioData(buf);
-    const maxLen=scope>0?Math.min(decoded.length,scope*44100):decoded.length;
-    left=decoded.getChannelData(0).slice(0,maxLen);
-    right=(decoded.numberOfChannels>1?decoded.getChannelData(1):decoded.getChannelData(0)).slice(0,maxLen);
-  }catch(e){
-    setStemsUI(false,"Não consegui preparar o áudio desta música para separar.",0);
-    return;
-  }
-  const coarse=window.matchMedia&&matchMedia("(pointer:coarse)").matches;
-  const attempt=threads=>{
-  if(stemsWorker) stemsWorker.terminate();
-  stemsStartedAt=0;
-  stemPartials=null;
-  stemsWorker=new Worker("stems-worker.js",{type:"module"});
-  stemsWorker.onmessage=e=>{
-    const m=e.data;
-    if(m.type==="download"){
-      setStemsUI(true,"Baixando o modelo de separação… "+(m.loaded/1048576).toFixed(0)+" de "+(m.total/1048576).toFixed(0)+" MB (só desta vez)",0.05+0.35*(m.total?m.loaded/m.total:0));
-    }else if(m.type==="status"){
-      setStemsUI(true,m.text,0.42);
-    }else if(m.type==="ready"){
-      setStemsUI(true,"Separando os instrumentos… ("+(m.ep==="webgpu"?"placa de vídeo":"processador, "+m.threads+" núcleos")+")",0.45);
-    }else if(m.type==="progress"){
-      if(!stemsStartedAt) stemsStartedAt=Date.now();
-      const elapsed=(Date.now()-stemsStartedAt)/1000;
-      const eta=m.done>1?Math.round(elapsed/m.done*(m.total-m.done)):null;
-      setStemsUI(true,"Separando os instrumentos… trecho "+m.done+" de "+m.total+(eta!=null?" · faltam ~"+fmt(eta):"")+". Deixe a tela aberta.",0.45+0.55*(m.total?m.done/m.total:0));
-    }else if(m.type==="partial"){
-      if(!stemPartials) stemPartials={total:m.totalLength,parts:[[],[],[],[],[],[]]};
-      m.stems.forEach((pcm,i)=>stemPartials.parts[i].push({offset:m.offset,pcm}));
-    }else if(m.type==="done"){
-      const fullStems=[0,1,2,3,4,5].map(i=>{
-        const full=new Int16Array(2*m.length);
-        (stemPartials?stemPartials.parts[i]:[]).forEach(part=>full.set(part.pcm,part.offset*2));
-        return full;
-      });
-      stemPartials=null;
-      m.stems=fullStems;
-      clearStems();
-      stemState.mode=$("stemsMode").value;
-      const sumPcm=names=>{
-        const out=new Int16Array(m.length*2);
-        names.forEach(n=>{
-          const src=m.stems[STEM_ORDER[n]];
-          for(let i=0;i<out.length;i++){
-            const v=out[i]+src[i];
-            out[i]=v>32767?32767:v<-32768?-32768:v;
-          }
-        });
-        return out;
-      };
-      const pcmByName={};
-      (STEM_MODES[stemState.mode]||[]).forEach(name=>{
-        if(name==="Instrumental") pcmByName[name]=sumPcm(["Bateria","Baixo","Guitarra","Piano","Outros"]);
-        else if(name==="Outros"&&stemState.mode==="4") pcmByName[name]=sumPcm(["Guitarra","Piano","Outros"]);
-        else pcmByName[name]=m.stems[STEM_ORDER[name]];
-      });
-      STEMS.forEach(st=>{
-        if(st.real||!pcmByName[st.name]) return;
-        const pcm=pcmByName[st.name];
-        const blob=wavBlob(pcm,m.length);
-        stemState.blobs[st.name]=blob;
-        const a=new Audio(URL.createObjectURL(blob));
-        a.preload="auto"; a.playbackRate=audio.playbackRate;
-        stemState.audios[st.name]=a;
-        connectToGraph(st.name,a);
-      });
-      stemState.ready=true;
-      $("stemsPresets").classList.remove("hidden");
-      renderStems();
-      if(!audio.paused) playAll();
-      keepAwake(false);
-      setStemsUI(false,"Instrumentos separados! Use os sliders, Mudo e Solo de cada trilha, os atalhos Karaokê/Só a voz, ou baixe cada trilha em WAV no ⬇. As trilhas ficam nesta sessão; pra guardar, baixe as que quiser.",1);
-    }else if(m.type==="error"){
-      if(threads>1&&/abort|memory|oom/i.test(m.message)){
-        setStemsUI(true,"A memória apertou com "+threads+" núcleos. Tentando de novo com "+(threads-1)+"…",0.1);
-        attempt(threads-1);
-        return;
-      }
-      keepAwake(false);
-      setStemsUI(false,"A separação falhou ("+m.message+"). Tente fechar outras abas, o teste de 1 minuto ou o PC.",0);
-    }
-  };
-  stemsWorker.onerror=()=>{
-    if(threads>1){ attempt(threads-1); return; }
-    keepAwake(false);
-    setStemsUI(false,"Não consegui carregar o modelo de separação. Confira a internet e tente de novo.",0);
-  };
-  const l=left.slice(), r=right.slice();
-  stemsWorker.postMessage({left:l,right:r,threads,coarse,hopRatio:$("stemsQuality").value==="qualidade"?0.5:0.75},[l.buffer,r.buffer]);
-  };
-  attempt(coarse?1:4);
-};
-if(window.matchMedia&&matchMedia("(pointer:coarse)").matches) $("stemsScope").value="60";
 const params=new URLSearchParams(location.search);
 if(params.get("demo")==="1"){
   makeDemo().then(()=>{ const v=params.get("view"); if(v) showView(v);
