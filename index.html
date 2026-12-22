@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.13</title>
+<title>Ouvir MP3 — simulador v0.14</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -153,7 +153,7 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v0.13 · nada é enviado</span>
+      <span class="badge">v0.14 · nada é enviado</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
@@ -343,7 +343,7 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v0.13</strong>
+  <div class="row"><label>Versão</label><strong>v0.14</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
@@ -1688,9 +1688,9 @@ $("btnStems").onclick=async()=>{
     setStemsUI(false,"Não consegui carregar o modelo de separação. Confira a internet e tente de novo.",0);
   };
   const l=left.slice(), r=right.slice();
-  stemsWorker.postMessage({left:l,right:r,threads,hopRatio:$("stemsQuality").value==="qualidade"?0.5:0.75},[l.buffer,r.buffer]);
+  stemsWorker.postMessage({left:l,right:r,threads,coarse,hopRatio:$("stemsQuality").value==="qualidade"?0.5:0.75},[l.buffer,r.buffer]);
   };
-  attempt(coarse?2:4);
+  attempt(coarse?1:4);
 };
 if(window.matchMedia&&matchMedia("(pointer:coarse)").matches) $("stemsScope").value="60";
 const params=new URLSearchParams(location.search);

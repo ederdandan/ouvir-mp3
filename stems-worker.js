@@ -11,7 +11,7 @@ const MODEL_URL = "https://huggingface.co/StemSplitio/htdemucs-6s-onnx/resolve/m
 const SEG = 343980; // 7,8 s a 44,1 kHz
 let session = null;
 
-async function loadModel() {
+async function loadModel(allowGpu) {
   if (session) return session;
   let bytes = null;
   try {
@@ -41,7 +41,7 @@ async function loadModel() {
     if (!bytes) throw e;
   }
   let ep = "wasm";
-  if (navigator.gpu) {
+  if (allowGpu && navigator.gpu) {
     try {
       const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
       if (adapter && ort.env.webgpu) ort.env.webgpu.adapter = adapter;
@@ -51,8 +51,6 @@ async function loadModel() {
         session = await ort.InferenceSession.create(bytes, {
           graphOptimizationLevel: level,
           executionProviders: ["webgpu"],
-          enableCpuMemArena: false,
-          enableMemPattern: false,
         });
         ep = "webgpu";
         break;
@@ -63,9 +61,6 @@ async function loadModel() {
     session = await ort.InferenceSession.create(bytes, {
       graphOptimizationLevel: "disabled",
       executionProviders: ["wasm"],
-      enableCpuMemArena: false,
-      enableMemPattern: false,
-      executionMode: "sequential",
     });
   }
   bytes = null;
@@ -74,10 +69,10 @@ async function loadModel() {
 }
 
 self.onmessage = async (e) => {
-  const { left, right, hopRatio, threads } = e.data;
+  const { left, right, hopRatio, threads, coarse } = e.data;
   if (threads) ort.env.wasm.numThreads = threads;
   try {
-    const sess = await loadModel();
+    const sess = await loadModel(!coarse);
     const len = left.length;
     const hop = Math.floor(SEG * (hopRatio || 0.75));
     const starts = [];
