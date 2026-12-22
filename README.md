@@ -4,18 +4,18 @@ Simulador para validar a ideia de reconhecer, a partir de um MP3, o **tom, o and
 
 **Teste aqui:** https://ederdandan.github.io/ouvir-mp3/
 
-![Visão Compassos do simulador v0.2](assets/print-compassos.png)
+![Biblioteca do simulador v0.4](assets/print-biblioteca.png)
 
 ## Como testar
 
-1. Toque em **Usar música de demonstração** (C – Am – F – G a 96 BPM) e confira se ele acerta tom, BPM e acordes.
-2. Depois toque em **Escolher MP3 do aparelho** e suba uma música que você já sabe a cifra de cor.
+1. Toque em **ou testar com a música de demonstração** (C – Am – F – G a 96 BPM) e confira se ele acerta tom, BPM e acordes.
+2. Depois toque em **Adicionar** e suba uma música que você já sabe a cifra de cor — ou **Gravar** um trecho pelo microfone. A música analisada fica salva na biblioteca do aparelho, pra abrir de novo sem reanalisar.
 3. Toque num acorde da linha do tempo para ouvir daquele ponto; a bolinha indica a confiança (verde alta, amarela média, vermelha confira de ouvido). Acorde errado dá para corrigir na própria tela.
 4. Use 0,5× / 0,75× para tirar de ouvido sem mudar o tom, e o loop A–B para repetir um trecho.
 
-## Estado (v0.3)
+## Estado (v0.4)
 
-- **Fase 1 — funcionando:** tom provável (com relativo maior/menor), BPM, grade de batidas e acordes com confiança (inclusive baixo trocado, tipo Cm/Eb), em quatro visões — **Mixer** (trilhas + estudo com velocidade e loop A–B), **Cifra** (transposição e letra colada encaixada sob os acordes), **Compassos** (grade de 4 tempos por compasso) e **Diagramas** (acorde atual e próximo no violão, correção manual e progressão). Transporte fixo e **metrônomo inteligente** (volume, L&R, subdivisão 0,5×/1×/2×, ajuste de BPM e voltar ao original). Motor clássico de análise de sinal (croma + baixo + pulso), rodando 100% no navegador. **PWA instalável** (tela cheia, offline depois da primeira abertura) com Ajustes de tamanho de letra, tema e buscar atualização.
+- **Fase 1 — funcionando:** tom provável (com relativo maior/menor), BPM, grade de batidas e acordes com confiança (inclusive baixo trocado, tipo Cm/Eb), em quatro visões — **Mixer** (trilhas + estudo com velocidade e loop A–B), **Cifra** (transposição e letra colada encaixada sob os acordes), **Compassos** (grade de 4 tempos por compasso) e **Diagramas** (acorde atual e próximo no violão, correção manual e progressão). Transporte fixo e **metrônomo inteligente** (volume, L&R, subdivisão 0,5×/1×/2×, ajuste de BPM e voltar ao original). Motor clássico de análise de sinal (croma + baixo + pulso), rodando 100% no navegador. **PWA instalável** (tela cheia, offline depois da primeira abertura) com Ajustes de tamanho de letra, tema e buscar atualização. Tela inicial é a **biblioteca** (Gravar/Adicionar, busca, lista com tom/BPM/duração, mini-player), com as análises salvas no aparelho.
 - **Fase 2 — planejada:** letra com tempos, reconhecida da voz separada (Whisper no navegador).
 - **Fase 3 — planejada:** separação de instrumentos (voz, bateria, baixo, guitarra, piano, outros) com mixer de trilhas, mirando PC primeiro.
 

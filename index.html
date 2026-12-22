@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.3</title>
+<title>Ouvir MP3 — simulador v0.4</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -124,6 +124,23 @@
   .sheet .close{width:100%;margin-top:14px}
   .linkbtn{background:none;border:none;color:var(--muted);text-decoration:underline;min-height:40px}
   footer{color:var(--muted);font-size:.88rem}
+  .homebtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+  .homebtns button{min-height:62px;border-radius:18px;font-weight:800;font-size:1.02rem;display:flex;align-items:center;justify-content:center;gap:10px}
+  .recdot{width:18px;height:18px;border-radius:50%;background:#ff5a5a;flex:0 0 18px}
+  .homebtns button.recording{outline:2px solid #ff5a5a}
+  .libhead{display:flex;align-items:center;gap:10px;margin:14px 0 6px}
+  .libhead strong{font-size:.98rem}
+  .libhead select{margin-left:auto;min-height:38px;padding:6px 8px}
+  #search{width:100%;background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:11px 12px;font:inherit;margin-top:8px}
+  .songrow{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--border);cursor:pointer;text-align:left}
+  .songrow:last-child{border-bottom:none}
+  .cover{width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,#2a3358,#173f3a);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent);font-size:1rem}
+  .songrow .t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .songrow .s{color:var(--muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .songrow .del{background:none;border:none;color:var(--muted);font-size:1.15rem;padding:8px;min-height:44px}
+  .miniplayer{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--border);border-radius:999px;padding:8px 10px 8px 18px;display:flex;align-items:center;gap:10px;z-index:25;max-width:880px;margin:0 auto;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+  .miniplayer .t{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  .miniplayer button{border:none;background:none;font-size:1.2rem;padding:8px 10px;min-height:44px}
 </style>
 </head>
 <body>
@@ -131,25 +148,33 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v0.3 · nada é enviado</span>
+      <span class="badge">v0.4 · nada é enviado</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
   </header>
   <p class="sub">Suba um MP3 e ele reconhece <strong>tom, BPM, batidas e acordes</strong> no seu aparelho, em quatro visões: mixer, cifra, compassos e diagramas.</p>
 
-  <section class="drop" id="drop">
-    <p>Arraste um MP3 pra cá, ou:</p>
-    <div class="btnrow">
-      <button class="primary" id="btnPick">Escolher MP3 do aparelho</button>
-      <button id="btnDemo">Usar música de demonstração</button>
+  <section class="drop" id="drop" style="text-align:left">
+    <div class="homebtns">
+      <button id="btnRecord"><span class="recdot"></span><span id="recordLabel">Gravar</span></button>
+      <button id="btnPick"><span style="font-size:1.4rem">+</span> Adicionar</button>
     </div>
+    <div style="text-align:center"><button class="linkbtn" id="btnDemo">ou testar com a música de demonstração</button></div>
     <input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" class="hidden">
     <div class="progress" id="progress">
       <div class="bar"><div class="fill" id="fill"></div></div>
       <p id="progressText">Analisando…</p>
     </div>
     <div id="errorBox"></div>
+    <input id="search" type="search" placeholder="Buscar na biblioteca…" aria-label="Buscar na biblioteca">
+    <div class="libhead"><strong id="libCount">Todas (0)</strong>
+      <select id="libSort" aria-label="Ordenar biblioteca">
+        <option value="data">Data</option><option value="nome">Nome</option>
+      </select>
+    </div>
+    <div id="library"></div>
+    <p class="note" id="libEmpty">Nenhuma música ainda. Adicione um MP3 ou grave um trecho — a análise fica salva aqui no aparelho, pra abrir de novo sem reanalisar.</p>
   </section>
 
   <main id="result" class="hidden">
@@ -158,7 +183,7 @@
         <div class="songname" id="songName"></div>
         <div class="chips" id="chips"></div>
       </div>
-      <button class="small" id="btnChange">Trocar música</button>
+      <button class="small" id="btnChange">‹ Biblioteca</button>
     </div>
     <div class="strip" id="strip" aria-label="Acordes da música"></div>
 
@@ -278,13 +303,18 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v0.3</strong>
+  <div class="row"><label>Versão</label><strong>v0.4</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
   <button class="close" id="btnInstall2">Instalar como aplicativo</button>
   <p class="note">Instalado, ele abre em tela cheia, sem a barra do navegador, e funciona offline depois da primeira abertura. Se o botão não instalar direto, use o menu do navegador: “Adicionar à tela inicial”.</p>
   <button class="close primary" id="settingsClose">Fechar</button>
+</div>
+<div class="miniplayer hidden" id="miniplayer">
+  <div class="t" id="miniTitle"></div>
+  <button id="miniPlay" aria-label="Tocar ou pausar">▶</button>
+  <button id="miniFwd" aria-label="Avançar 10 segundos">⏭</button>
 </div>
 <audio id="audio" preload="auto"></audio>
 <script>
@@ -503,7 +533,7 @@ const NOTE_FLAT=["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
 const $=id=>document.getElementById(id);
 const audio=$("audio");
 let result=null, peaks=null, selected=-1, loopA=null, loopB=null, objectUrl=null;
-let transpose=0, lyricsLines=[], lastSegIdx=-2, seeking=false;
+let transpose=0, lyricsLines=[], lastSegIdx=-2, seeking=false, currentName="";
 const metro={on:false,bpm:96,original:96,subdiv:1,vol:0.7,pan:0,ctx:null,gain:null,panner:null,nextClick:0,clickIdx:0};
 
 function fmt(t){ t=Math.max(0,t||0); const m=Math.floor(t/60), s=Math.floor(t%60); return m+":"+String(s).padStart(2,"0"); }
@@ -538,10 +568,12 @@ async function runAnalysis(name, samples, sampleRate){
   metro.original=metro.bpm=Math.round(result.bpm); updateMetroUI(); updateLoopLabel();
   $("drop").classList.add("hidden");
   document.body.classList.add("playing");
+  currentName=name;
   renderAll(name);
   $("result").classList.remove("hidden");
   $("dock").classList.remove("hidden");
   window.scrollTo({top:0,behavior:"smooth"});
+  return result;
 }
 function computePeaks(samples,buckets){
   const out=new Float32Array(buckets), step=Math.floor(samples.length/buckets)||1;
@@ -788,7 +820,7 @@ function updateLoopLabel(){
 $("btnLoopA").onclick=()=>{ loopA=audio.currentTime; if(loopB!==null&&loopB<=loopA)loopB=null; updateLoopLabel(); };
 $("btnLoopB").onclick=()=>{ loopB=audio.currentTime; if(loopA!==null&&loopB<=loopA)loopA=null; updateLoopLabel(); };
 $("btnLoopClear").onclick=()=>{ loopA=loopB=null; updateLoopLabel(); };
-$("btnChange").onclick=()=>{ $("drop").classList.remove("hidden"); $("drop").scrollIntoView({behavior:"smooth"}); };
+$("btnChange").onclick=showHome;
 
 /* transposição da cifra */
 function setTranspose(v){
@@ -915,7 +947,9 @@ async function loadFile(file){
     $("btnPlay").textContent="▶";
     const maxSamples=decoded.sampleRate*600;
     const samples=len>maxSamples?mono.slice(0,maxSamples):mono;
-    await runAnalysis(file.name.replace(/\.[^.]+$/,"")+(len>maxSamples?" (primeiros 10 min)":""),samples,decoded.sampleRate);
+    const songName=file.name.replace(/\.[^.]+$/,"");
+    const res=await runAnalysis(songName+(len>maxSamples?" (primeiros 10 min)":""),samples,decoded.sampleRate);
+    if(res) saveSong(file,songName).catch(()=>{});
     ctx.close();
   }catch(e){
     $("progress").style.display="none";
@@ -1023,6 +1057,135 @@ document.querySelectorAll("#themeBtns button").forEach(b=>b.onclick=()=>{ localS
 $("btnSettings").onclick=()=>$("settingsSheet").classList.remove("hidden");
 $("settingsClose").onclick=()=>$("settingsSheet").classList.add("hidden");
 applySettings();
+/* biblioteca local (IndexedDB): áudio + análise salvos no aparelho */
+function idb(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open("ouvir-mp3",1);
+    req.onupgradeneeded=()=>{ req.result.createObjectStore("songs",{keyPath:"id",autoIncrement:true}); };
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+async function idbTx(mode,fn){
+  const db=await idb();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction("songs",mode), store=tx.objectStore("songs");
+    const out=fn(store);
+    tx.oncomplete=()=>resolve(out&&out.result!==undefined?out.result:out);
+    tx.onerror=()=>reject(tx.error);
+  });
+}
+async function saveSong(file,name){
+  await idbTx("readwrite",store=>store.add({
+    name, date:Date.now(), blob:file,
+    duration:result.duration, bpm:result.bpm, keyName:result.key.name,
+    result:JSON.parse(JSON.stringify(result)), peaks:Array.from(peaks)
+  }));
+  renderLibrary();
+}
+async function renderLibrary(){
+  let songs=[];
+  try{ songs=await idbTx("readonly",store=>store.getAll())||[]; }catch(e){}
+  const q=($("search").value||"").toLowerCase();
+  const sort=$("libSort").value;
+  songs=songs.filter(sg=>sg.name.toLowerCase().includes(q));
+  songs.sort((a,b)=>sort==="nome"?a.name.localeCompare(b.name):b.date-a.date);
+  $("libCount").textContent="Todas ("+songs.length+")";
+  $("libEmpty").classList.toggle("hidden",songs.length>0);
+  const box=$("library"); box.innerHTML="";
+  songs.forEach(sg=>{
+    const d=document.createElement("div"); d.className="songrow";
+    const initials=sg.name.replace(/[^A-Za-zÀ-ÿ0-9 ]/g,"").split(" ").filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"♪";
+    d.innerHTML='<div class="cover">'+initials+'</div><div style="min-width:0"><div class="t"></div><div class="s">'+
+      sg.keyName+" · "+Math.round(sg.bpm)+" BPM · "+fmt(sg.duration)+" · "+new Date(sg.date).toLocaleDateString("pt-BR")+
+      '</div></div><button class="del" aria-label="Apagar da biblioteca">🗑</button>';
+    d.querySelector(".t").textContent=sg.name;
+    d.onclick=()=>openSong(sg);
+    d.querySelector(".del").onclick=async e=>{
+      e.stopPropagation();
+      if(confirm("Apagar “"+sg.name+"” da biblioteca?")){
+        await idbTx("readwrite",store=>store.delete(sg.id)); renderLibrary();
+      }
+    };
+    box.appendChild(d);
+  });
+}
+function openSong(sg){
+  if(objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl=URL.createObjectURL(sg.blob);
+  audio.src=objectUrl; audio.playbackRate=1;
+  document.querySelectorAll(".speed").forEach(x=>x.classList.toggle("on",x.dataset.speed==="1"));
+  $("btnPlay").textContent="▶";
+  result=sg.result; peaks=new Float32Array(sg.peaks);
+  selected=-1; loopA=loopB=null; transpose=0; lyricsLines=[]; lastSegIdx=-2;
+  metro.original=metro.bpm=Math.round(result.bpm); updateMetroUI(); updateLoopLabel();
+  currentName=sg.name;
+  $("drop").classList.add("hidden");
+  document.body.classList.add("playing");
+  renderAll(sg.name);
+  $("result").classList.remove("hidden");
+  $("dock").classList.remove("hidden");
+  $("miniplayer").classList.add("hidden");
+  window.scrollTo({top:0});
+}
+function showHome(){
+  $("result").classList.add("hidden");
+  $("dock").classList.add("hidden");
+  $("drop").classList.remove("hidden");
+  document.body.classList.remove("playing");
+  if(result&&audio.src){
+    $("miniTitle").textContent=currentName;
+    $("miniPlay").textContent=audio.paused?"▶":"⏸";
+    $("miniplayer").classList.remove("hidden");
+  }
+  renderLibrary();
+  window.scrollTo({top:0});
+}
+$("miniTitle").onclick=()=>{
+  $("drop").classList.add("hidden");
+  document.body.classList.add("playing");
+  $("result").classList.remove("hidden");
+  $("dock").classList.remove("hidden");
+  $("miniplayer").classList.add("hidden");
+};
+$("miniPlay").onclick=()=>{
+  if(audio.paused){ audio.play(); $("miniPlay").textContent="⏸"; $("btnPlay").textContent="⏸"; }
+  else { audio.pause(); $("miniPlay").textContent="▶"; $("btnPlay").textContent="▶"; }
+};
+$("miniFwd").onclick=()=>{ audio.currentTime=audio.currentTime+10; };
+$("search").oninput=renderLibrary;
+$("libSort").onchange=renderLibrary;
+renderLibrary();
+/* gravar pelo microfone e analisar */
+let recorder=null, recChunks=[], recStream=null, recTimer=null, recStart=0;
+$("btnRecord").onclick=async()=>{
+  if(recorder&&recorder.state==="recording"){ recorder.stop(); return; }
+  try{
+    recStream=await navigator.mediaDevices.getUserMedia({audio:true});
+  }catch(e){
+    showError("Não consegui acessar o microfone. Confira a permissão do navegador e tente de novo.");
+    return;
+  }
+  clearError();
+  recChunks=[];
+  recorder=new MediaRecorder(recStream);
+  recorder.ondataavailable=e=>{ if(e.data.size) recChunks.push(e.data); };
+  recorder.onstop=()=>{
+    clearInterval(recTimer);
+    $("btnRecord").classList.remove("recording");
+    $("recordLabel").textContent="Gravar";
+    recStream.getTracks().forEach(t=>t.stop());
+    const blob=new Blob(recChunks,{type:recorder.mimeType||"audio/webm"});
+    const ext=(recorder.mimeType||"").includes("mp4")?"m4a":"webm";
+    const name="Gravação "+new Date().toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+    loadFile(new File([blob],name+"."+ext,{type:blob.type}));
+  };
+  recorder.start();
+  recStart=Date.now();
+  $("btnRecord").classList.add("recording");
+  const tickRec=()=>{ $("recordLabel").textContent="Parar · "+fmt((Date.now()-recStart)/1000); };
+  tickRec(); recTimer=setInterval(tickRec,500);
+};
 const params=new URLSearchParams(location.search);
 if(params.get("demo")==="1"){
   makeDemo().then(()=>{ const v=params.get("view"); if(v) showView(v);
