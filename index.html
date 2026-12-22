@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.9</title>
+<title>Ouvir MP3 — simulador v0.10</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -153,7 +153,7 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v0.9 · nada é enviado</span>
+      <span class="badge">v0.10 · nada é enviado</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
@@ -334,10 +334,12 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v0.9</strong>
+  <div class="row"><label>Versão</label><strong>v0.10</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
+  <div class="row"><label>Força do aparelho</label></div>
+  <p class="note" id="diagBox">Conferindo…</p>
   <button class="close" id="btnInstall2">Instalar como aplicativo</button>
   <p class="note">Instalado, ele abre em tela cheia, sem a barra do navegador, e funciona offline depois da primeira abertura. Se o botão não instalar direto, use o menu do navegador: “Adicionar à tela inicial”.</p>
   <button class="close primary" id="settingsClose">Fechar</button>
@@ -1228,7 +1230,17 @@ function applySettings(){
 }
 document.querySelectorAll("#fontBtns button").forEach(b=>b.onclick=()=>{ localStorage.setItem("ouvirmp3-font",b.dataset.font); applySettings(); });
 document.querySelectorAll("#themeBtns button").forEach(b=>b.onclick=()=>{ localStorage.setItem("ouvirmp3-theme",b.dataset.theme); applySettings(); });
-$("btnSettings").onclick=()=>$("settingsSheet").classList.remove("hidden");
+$("btnSettings").onclick=async()=>{
+  $("settingsSheet").classList.remove("hidden");
+  let gpu="não";
+  try{ if(navigator.gpu&&await navigator.gpu.requestAdapter()) gpu="sim"; }catch(e){}
+  $("diagBox").textContent=
+    "Núcleos: "+(navigator.hardwareConcurrency||"?")+
+    " · vários núcleos liberados: "+(window.crossOriginIsolated?"sim":"não")+
+    " · placa de vídeo (WebGPU): "+gpu+
+    " · rede neural (WebNN): "+(navigator.ml?"sim":"não")+
+    (navigator.deviceMemory?" · memória: ~"+navigator.deviceMemory+" GB":"");
+};
 $("settingsClose").onclick=()=>$("settingsSheet").classList.add("hidden");
 applySettings();
 /* biblioteca local (IndexedDB): áudio + análise salvos no aparelho */
@@ -1525,7 +1537,16 @@ $("btnWhisper").onclick=async()=>{
   whisperWorker.postMessage({model,audio:samples16k},[samples16k.buffer]);
 };
 /* fase 3: separação de instrumentos */
-let stemsWorker=null, stemsStartedAt=0;
+let stemsWorker=null, stemsStartedAt=0, wakeLock=null;
+async function keepAwake(on){
+  try{
+    if(on&&navigator.wakeLock) wakeLock=await navigator.wakeLock.request("screen");
+    else if(!on&&wakeLock){ await wakeLock.release(); wakeLock=null; }
+  }catch(e){}
+}
+async function askPersistentStorage(){
+  try{ if(navigator.storage&&navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
+}
 function wavBlob(pcm,length){
   const buf=new ArrayBuffer(44+pcm.byteLength);
   const v=new DataView(buf);
@@ -1546,6 +1567,7 @@ function setStemsUI(running,status,frac){
 }
 $("btnStemsCancel").onclick=()=>{
   if(stemsWorker){ stemsWorker.terminate(); stemsWorker=null; }
+  keepAwake(false);
   setStemsUI(false,"Separação cancelada. O modelo já baixado continua guardado.",0);
 };
 $("presetKaraoke").onclick=()=>{ stemState.mute={Voz:true}; stemState.solo={}; renderStems(); };
@@ -1554,6 +1576,7 @@ $("presetAll").onclick=()=>{ stemState.mute={}; stemState.solo={}; renderStems()
 $("btnStems").onclick=async()=>{
   if(!currentBlob){ setStemsUI(false,"Abra uma música primeiro."); return; }
   const scope=Number($("stemsScope").value);
+  keepAwake(true); askPersistentStorage();
   setStemsUI(true,"Preparando o áudio em estéreo…",0.02);
   let left,right;
   try{
@@ -1599,8 +1622,10 @@ $("btnStems").onclick=async()=>{
       $("stemsPresets").classList.remove("hidden");
       renderStems();
       if(!audio.paused) playAll();
+      keepAwake(false);
       setStemsUI(false,"Instrumentos separados! Use os sliders, Mudo e Solo de cada trilha, os atalhos Karaokê/Só a voz, ou baixe cada trilha em WAV no ⬇. As trilhas ficam nesta sessão; pra guardar, baixe as que quiser.",1);
     }else if(m.type==="error"){
+      keepAwake(false);
       setStemsUI(false,"A separação falhou ("+m.message+"). No celular pode ser memória: tente o teste de 1 minuto ou o PC.",0);
     }
   };

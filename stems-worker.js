@@ -42,6 +42,10 @@ async function loadModel() {
   }
   let ep = "wasm";
   if (navigator.gpu) {
+    try {
+      const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+      if (adapter && ort.env.webgpu) ort.env.webgpu.adapter = adapter;
+    } catch (e) {}
     for (const level of ["basic", "disabled"]) {
       try {
         session = await ort.InferenceSession.create(bytes, {
