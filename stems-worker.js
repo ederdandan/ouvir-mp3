@@ -4,7 +4,7 @@ import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/o
 
 ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";
 ort.env.wasm.numThreads = self.crossOriginIsolated
-  ? Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1))
+  ? Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4))
   : 1;
 
 const MODEL_URL = "https://huggingface.co/StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s_fp16weights.onnx";
@@ -40,18 +40,26 @@ async function loadModel() {
   } catch (e) {
     if (!bytes) throw e;
   }
-  const opts = { graphOptimizationLevel: "disabled" };
   let ep = "wasm";
   if (navigator.gpu) {
-    try {
-      session = await ort.InferenceSession.create(bytes, { ...opts, executionProviders: ["webgpu"] });
-      ep = "webgpu";
-    } catch (e) { session = null; }
+    for (const level of ["basic", "disabled"]) {
+      try {
+        session = await ort.InferenceSession.create(bytes, {
+          graphOptimizationLevel: level,
+          executionProviders: ["webgpu"],
+        });
+        ep = "webgpu";
+        break;
+      } catch (e) { session = null; }
+    }
   }
   if (!session) {
-    session = await ort.InferenceSession.create(bytes, { ...opts, executionProviders: ["wasm"] });
+    session = await ort.InferenceSession.create(bytes, {
+      graphOptimizationLevel: "disabled",
+      executionProviders: ["wasm"],
+    });
   }
-  self.postMessage({ type: "ready", ep });
+  self.postMessage({ type: "ready", ep, threads: ort.env.wasm.numThreads });
   return session;
 }
 
@@ -60,7 +68,7 @@ self.onmessage = async (e) => {
   try {
     const sess = await loadModel();
     const len = left.length;
-    const hop = Math.floor(SEG / 2);
+    const hop = Math.floor(SEG * 0.75);
     const starts = [];
     for (let s = 0; s < len; s += hop) {
       starts.push(Math.min(s, Math.max(0, len - SEG)));

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.8</title>
+<title>Ouvir MP3 — simulador v0.9</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -153,7 +153,7 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v0.8 · nada é enviado</span>
+      <span class="badge">v0.9 · nada é enviado</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
@@ -334,7 +334,7 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v0.8</strong>
+  <div class="row"><label>Versão</label><strong>v0.9</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
@@ -1197,6 +1197,15 @@ $("btnInstall2").onclick=doInstall;
 let swReg=null;
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").then(r=>{ swReg=r; }).catch(()=>{});
+  // recarrega uma vez pra ligar o modo vários núcleos (isolamento)
+  if(!window.crossOriginIsolated && !sessionStorage.getItem("coi-reload")){
+    navigator.serviceWorker.ready.then(()=>{
+      if(!window.crossOriginIsolated && navigator.serviceWorker.controller){
+        sessionStorage.setItem("coi-reload","1");
+        location.reload();
+      }
+    });
+  }
 }
 $("btnUpdate").onclick=async()=>{
   $("updateMsg").textContent="Procurando versão nova…";
@@ -1516,7 +1525,7 @@ $("btnWhisper").onclick=async()=>{
   whisperWorker.postMessage({model,audio:samples16k},[samples16k.buffer]);
 };
 /* fase 3: separação de instrumentos */
-let stemsWorker=null;
+let stemsWorker=null, stemsStartedAt=0;
 function wavBlob(pcm,length){
   const buf=new ArrayBuffer(44+pcm.byteLength);
   const v=new DataView(buf);
@@ -1559,6 +1568,7 @@ $("btnStems").onclick=async()=>{
     return;
   }
   if(stemsWorker) stemsWorker.terminate();
+  stemsStartedAt=0;
   stemsWorker=new Worker("stems-worker.js",{type:"module"});
   stemsWorker.onmessage=e=>{
     const m=e.data;
@@ -1567,9 +1577,12 @@ $("btnStems").onclick=async()=>{
     }else if(m.type==="status"){
       setStemsUI(true,m.text,0.42);
     }else if(m.type==="ready"){
-      setStemsUI(true,"Separando os instrumentos… ("+(m.ep==="webgpu"?"placa de vídeo":"processador")+")",0.45);
+      setStemsUI(true,"Separando os instrumentos… ("+(m.ep==="webgpu"?"placa de vídeo":"processador, "+m.threads+" núcleos")+")",0.45);
     }else if(m.type==="progress"){
-      setStemsUI(true,"Separando os instrumentos… trecho "+m.done+" de "+m.total+". Deixe a tela aberta.",0.45+0.55*(m.total?m.done/m.total:0));
+      if(!stemsStartedAt) stemsStartedAt=Date.now();
+      const elapsed=(Date.now()-stemsStartedAt)/1000;
+      const eta=m.done>1?Math.round(elapsed/m.done*(m.total-m.done)):null;
+      setStemsUI(true,"Separando os instrumentos… trecho "+m.done+" de "+m.total+(eta!=null?" · faltam ~"+fmt(eta):"")+". Deixe a tela aberta.",0.45+0.55*(m.total?m.done/m.total:0));
     }else if(m.type==="done"){
       clearStems();
       STEMS.forEach(st=>{
@@ -1596,6 +1609,7 @@ $("btnStems").onclick=async()=>{
   };
   stemsWorker.postMessage({left,right},[left.buffer,right.buffer]);
 };
+if(window.matchMedia&&matchMedia("(pointer:coarse)").matches) $("stemsScope").value="60";
 const params=new URLSearchParams(location.search);
 if(params.get("demo")==="1"){
   makeDemo().then(()=>{ const v=params.get("view"); if(v) showView(v);
