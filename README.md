@@ -13,10 +13,10 @@ Simulador para validar a ideia de reconhecer, a partir de um MP3, o **tom, o and
 3. Toque num acorde da linha do tempo para ouvir daquele ponto; a bolinha indica a confiança (verde alta, amarela média, vermelha confira de ouvido). Acorde errado dá para corrigir na própria tela.
 4. Use 0,5× / 0,75× para tirar de ouvido sem mudar o tom, e o loop A–B para repetir um trecho.
 
-## Estado (v0.5)
+## Estado (v0.6)
 
 - **Fase 1 — funcionando:** tom provável (com relativo maior/menor), BPM, grade de batidas e acordes com confiança (inclusive baixo trocado, tipo Cm/Eb), em quatro visões — **Mixer** (trilhas + estudo com velocidade e loop A–B), **Cifra** (transposição e letra colada encaixada sob os acordes), **Compassos** (grade de 4 tempos por compasso) e **Diagramas** (acorde atual e próximo no violão, correção manual e progressão). Transporte fixo e **metrônomo inteligente** (volume, L&R, subdivisão 0,5×/1×/2×, ajuste de BPM e voltar ao original). Motor clássico de análise de sinal (croma + baixo + pulso), rodando 100% no navegador. **PWA instalável** (tela cheia, offline depois da primeira abertura) com Ajustes de tamanho de letra, tema e buscar atualização. Tela inicial é a **biblioteca** (Gravar/Adicionar, busca, lista com tom/BPM/duração, mini-player), com as análises salvas no aparelho. **Capa da música:** extraída do próprio MP3 (metadados ID3: título, artista e imagem) ou buscada pelo nome ao tocar em “Capa” na biblioteca (base pública iTunes/MusicBrainz; tocar de novo troca para o próximo resultado).
-- **Fase 2 — planejada:** letra com tempos, reconhecida da voz separada (Whisper no navegador).
+- **Fase 2 — letra: funcionando.** Whisper no aparelho (modelos Rápido ~40 MB, Equilibrado ~80 MB ou Preciso ~250 MB, baixados uma vez e guardados em cache), letra com tempos na Cifra e nos Compassos, salva na biblioteca e editável mantendo os tempos. Testado num trecho cantado real em português.
 - **Fase 3 — planejada:** separação de instrumentos (voz, bateria, baixo, guitarra, piano, outros) com mixer de trilhas, mirando PC primeiro.
 
 As abas Letra e Instrumentos na tela são maquete das fases 2 e 3, ainda sem reconhecimento.

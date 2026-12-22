@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.5</title>
+<title>Ouvir MP3 — simulador v0.6</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -151,7 +151,7 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v0.5 · nada é enviado</span>
+      <span class="badge">v0.6 · nada é enviado</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
@@ -215,10 +215,21 @@
         <strong id="transLabel">tom original</strong>
         <button class="small" id="btnTransUp">+</button>
       </div>
+      <div class="studyrow" style="margin:0 0 4px">
+        <button class="small primary" id="btnWhisper">Reconhecer letra</button>
+        <select id="whisperModel" aria-label="Modelo de reconhecimento de letra" style="min-height:40px">
+          <option value="onnx-community/whisper-tiny">Rápido (~40 MB)</option>
+          <option value="onnx-community/whisper-base" selected>Equilibrado (~80 MB)</option>
+          <option value="onnx-community/whisper-small">Preciso (~250 MB)</option>
+        </select>
+        <button class="small hidden" id="btnWhisperCancel">Cancelar</button>
+      </div>
+      <div class="progress hidden" id="whisperProgress"><div id="whisperBar"></div></div>
+      <p class="note" id="whisperStatus">A letra é reconhecida no próprio aparelho. Na primeira vez o modelo baixa uma vez (prefira Wi-Fi) e fica guardado; depois funciona offline. Cantado com banda atrás, ele acerta a maior parte — confira e corrija abaixo.</p>
       <div id="cifraLines"></div>
       <details>
-        <summary>Colar a letra pra montar a cifra completa</summary>
-        <p class="note">A letra reconhecida automaticamente é a fase 2. Por enquanto, cole a letra aqui que os acordes se encaixam sobre as linhas (distribuídos pelo tempo da música — confira de ouvido).</p>
+        <summary>Colar ou corrigir a letra</summary>
+        <p class="note">Cole a letra aqui ou corrija a reconhecida, uma linha por verso. Se o número de linhas for o mesmo da reconhecida, os tempos são mantidos.</p>
         <textarea id="lyricsInput" placeholder="Cole a letra, uma linha por verso…"></textarea>
         <div class="studyrow">
           <button class="small primary" id="btnLyrics">Aplicar letra</button>
@@ -307,7 +318,7 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v0.5</strong>
+  <div class="row"><label>Versão</label><strong>v0.6</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
@@ -537,7 +548,7 @@ const NOTE_FLAT=["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
 const $=id=>document.getElementById(id);
 const audio=$("audio");
 let result=null, peaks=null, selected=-1, loopA=null, loopB=null, objectUrl=null;
-let transpose=0, lyricsLines=[], lastSegIdx=-2, seeking=false, currentName="", currentId=null, coverUrls=[];
+let transpose=0, lyricsLines=[], timedLyrics=[], lastSegIdx=-2, seeking=false, currentName="", currentId=null, coverUrls=[], currentBlob=null;
 const metro={on:false,bpm:96,original:96,subdiv:1,vol:0.7,pan:0,ctx:null,gain:null,panner:null,nextClick:0,clickIdx:0};
 
 function fmt(t){ t=Math.max(0,t||0); const m=Math.floor(t/60), s=Math.floor(t%60); return m+":"+String(s).padStart(2,"0"); }
@@ -634,10 +645,12 @@ function renderStems(){
 }
 function renderCifra(){
   const box=$("cifraLines"); box.innerHTML="";
-  if(lyricsLines.length){
-    const lineDur=result.duration/lyricsLines.length;
-    lyricsLines.forEach((line,i)=>{
-      const t0=i*lineDur, t1=(i+1)*lineDur;
+  const timed=timedLyrics.length>0;
+  const lines=timed?timedLyrics.map(l=>l.text):lyricsLines;
+  if(lines.length){
+    const lineDur=result.duration/lines.length;
+    lines.forEach((line,i)=>{
+      const t0=timed?timedLyrics[i].start:i*lineDur, t1=timed?timedLyrics[i].end:(i+1)*lineDur;
       const chords=result.segments.filter(s=>s.start>=t0&&s.start<t1);
       const d=document.createElement("div"); d.className="cifraline"; d.dataset.t0=t0; d.dataset.t1=t1;
       d.innerHTML='<div class="chords">'+(chords.length?chords.map(s=>'<span data-seg="'+result.segments.indexOf(s)+'">'+segName(s)+'</span>').join(" &nbsp; "):'<span style="color:var(--muted)">·</span>')+
@@ -658,7 +671,7 @@ function renderCifra(){
       box.appendChild(d);
     }
     const hint=document.createElement("p"); hint.className="note";
-    hint.textContent="Sem letra por enquanto: cole a letra abaixo ou aguarde a fase 2, que reconhece a letra da voz separada.";
+    hint.textContent="Sem letra ainda: toque em “Reconhecer letra” acima ou cole a letra abaixo.";
     box.appendChild(hint);
   }
 }
@@ -680,11 +693,13 @@ function renderBars(){
         (seg&&(startsHere||firstCell)?segName(seg):"·")+'</div>';
     }
     let lyric="";
-    if(lyricsLines.length){
-      const li=Math.min(lyricsLines.length-1,Math.floor(barStart/lineDur));
+    const barLyric=timedLyrics.length
+      ? (timedLyrics.find(l=>l.start<barEnd&&l.end>barStart)||{}).text
+      : (lyricsLines.length?lyricsLines[Math.min(lyricsLines.length-1,Math.floor(barStart/lineDur))]:null);
+    if(barLyric){
       lyric='<div class="barlyric"></div>';
       wrap.innerHTML='<div class="barnum">'+(b/4+1)+'</div><div class="cells">'+cells+'</div>'+lyric;
-      wrap.querySelector(".barlyric").textContent=lyricsLines[li];
+      wrap.querySelector(".barlyric").textContent=barLyric;
     }else{
       wrap.innerHTML='<div class="barnum">'+(b/4+1)+'</div><div class="cells">'+cells+'</div>';
     }
@@ -843,10 +858,17 @@ $("btnTrans").onclick=()=>{ showView("cifra"); $("view-cifra").scrollIntoView({b
 
 /* letra colada */
 $("btnLyrics").onclick=()=>{
-  lyricsLines=$("lyricsInput").value.split("\n").map(l=>l.trim()).filter(Boolean);
+  const lines=$("lyricsInput").value.split("\n").map(l=>l.trim()).filter(Boolean);
+  if(timedLyrics.length&&lines.length===timedLyrics.length){
+    timedLyrics=timedLyrics.map((l,i)=>({start:l.start,end:l.end,text:lines[i]}));
+    lyricsLines=[];
+  }else{
+    lyricsLines=lines; timedLyrics=[];
+  }
+  saveLyrics();
   if(result){ renderCifra(); renderBars(); updateNow(true); }
 };
-$("btnLyricsClear").onclick=()=>{ lyricsLines=[]; $("lyricsInput").value=""; if(result){ renderCifra(); renderBars(); updateNow(true); } };
+$("btnLyricsClear").onclick=()=>{ lyricsLines=[]; timedLyrics=[]; $("lyricsInput").value=""; saveLyrics(); if(result){ renderCifra(); renderBars(); updateNow(true); } };
 
 /* correção de acorde */
 const editSelect=$("editSelect");
@@ -951,6 +973,7 @@ async function loadFile(file){
     }
     if(objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl=URL.createObjectURL(file);
+    currentBlob=file;
     audio.src=objectUrl; audio.playbackRate=1;
     document.querySelectorAll(".speed").forEach(x=>x.classList.toggle("on",x.dataset.speed==="1"));
     $("btnPlay").textContent="▶";
@@ -1005,7 +1028,8 @@ async function makeDemo(){
   }
   const fakeBuffer={numberOfChannels:1,length:mono.length,sampleRate:sr,getChannelData:()=>mono};
   if(objectUrl) URL.revokeObjectURL(objectUrl);
-  objectUrl=URL.createObjectURL(bufferToWav(fakeBuffer));
+  currentBlob=bufferToWav(fakeBuffer);
+  objectUrl=URL.createObjectURL(currentBlob);
   audio.src=objectUrl; audio.playbackRate=1;
   $("btnPlay").textContent="▶";
   await runAnalysis("Música de demonstração (C – Am – F – G, 96 BPM)",mono,sr);
@@ -1136,11 +1160,14 @@ async function renderLibrary(){
 function openSong(sg){
   if(objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl=URL.createObjectURL(sg.blob);
+  currentBlob=sg.blob;
   audio.src=objectUrl; audio.playbackRate=1;
   document.querySelectorAll(".speed").forEach(x=>x.classList.toggle("on",x.dataset.speed==="1"));
   $("btnPlay").textContent="▶";
   result=sg.result; peaks=new Float32Array(sg.peaks);
   selected=-1; loopA=loopB=null; transpose=0; lyricsLines=[]; lastSegIdx=-2;
+  timedLyrics=sg.lyrics||[];
+  $("lyricsInput").value=timedLyrics.map(l=>l.text).join("\n");
   metro.original=metro.bpm=Math.round(result.bpm); updateMetroUI(); updateLoopLabel();
   currentName=sg.name; currentId=sg.id;
   setPlayerCover(sg.cover);
@@ -1287,6 +1314,75 @@ async function buscarCapa(sg){
   renderLibrary();
 }
 /* ===== CAPA END ===== */
+/* fase 2: letra automática com Whisper no aparelho */
+let whisperWorker=null;
+async function saveLyrics(){
+  if(currentId==null) return;
+  try{
+    const songs=await idbTx("readonly",store=>store.getAll())||[];
+    const sg=songs.find(x=>x.id===currentId);
+    if(sg){ sg.lyrics=timedLyrics; await idbTx("readwrite",store=>store.put(sg)); }
+  }catch(e){}
+}
+function setWhisperUI(running,status,frac){
+  $("btnWhisper").disabled=running;
+  $("btnWhisperCancel").classList.toggle("hidden",!running);
+  $("whisperProgress").classList.toggle("hidden",!running);
+  if(status) $("whisperStatus").textContent=status;
+  if(frac!=null) $("whisperBar").style.width=Math.round(Math.max(0,Math.min(1,frac))*100)+"%";
+}
+$("btnWhisperCancel").onclick=()=>{
+  if(whisperWorker){ whisperWorker.terminate(); whisperWorker=null; }
+  setWhisperUI(false,"Reconhecimento cancelado. O modelo já baixado continua guardado.",0);
+};
+$("btnWhisper").onclick=async()=>{
+  if(!currentBlob){ setWhisperUI(false,"Abra uma música primeiro."); return; }
+  const model=$("whisperModel").value;
+  const sizeNote=model.includes("small")?"~250 MB":model.includes("tiny")?"~40 MB":"~80 MB";
+  setWhisperUI(true,"Preparando o áudio… (primeira vez: baixa o modelo de "+sizeNote+", depois fica guardado)",0.02);
+  let samples16k;
+  try{
+    const buf=await currentBlob.arrayBuffer();
+    const ctx=new OfflineAudioContext(1,16000,16000);
+    const decoded=await ctx.decodeAudioData(buf);
+    samples16k=decoded.getChannelData(0).slice();
+  }catch(e){
+    setWhisperUI(false,"Não consegui preparar o áudio desta música para o reconhecimento.",0);
+    return;
+  }
+  if(whisperWorker) whisperWorker.terminate();
+  whisperWorker=new Worker("whisper-worker.js",{type:"module"});
+  const downloads={};
+  whisperWorker.onmessage=e=>{
+    const m=e.data;
+    if(m.type==="download"){
+      downloads[m.file]={loaded:m.loaded,total:m.total};
+      let loaded=0,total=0;
+      Object.values(downloads).forEach(d=>{ loaded+=d.loaded; total+=d.total; });
+      setWhisperUI(true,"Baixando o modelo de letra… "+(loaded/1048576).toFixed(0)+" de "+(total/1048576).toFixed(0)+" MB (só desta vez)",total?loaded/total*0.5:0.1);
+    }else if(m.type==="status"){
+      setWhisperUI(true,m.text,0.52);
+    }else if(m.type==="progress"){
+      setWhisperUI(true,"Ouvindo a música e escrevendo a letra… "+fmt(m.done)+" de "+fmt(m.total)+". Pode demorar alguns minutos no celular; deixe a tela aberta.",0.52+0.48*(m.total?m.done/m.total:0));
+    }else if(m.type==="partial"||m.type==="done"){
+      timedLyrics=m.chunks; lyricsLines=[];
+      $("lyricsInput").value=timedLyrics.map(l=>l.text).join("\n");
+      if(result){ renderCifra(); renderBars(); updateNow(true); }
+      if(m.type==="done"){
+        saveLyrics();
+        setWhisperUI(false,timedLyrics.length
+          ? "Letra reconhecida: "+timedLyrics.length+" trechos com tempos, salvos na biblioteca. Confira de ouvido e corrija em “Colar ou corrigir a letra”."
+          : "Não reconheci letra nesta música. Se ela for instrumental, é isso mesmo; se tiver voz, tente o modelo Preciso.",1);
+      }
+    }else if(m.type==="error"){
+      setWhisperUI(false,"O reconhecimento falhou ("+m.message+"). Confira a internet no primeiro download e tente de novo.",0);
+    }
+  };
+  whisperWorker.onerror=()=>{
+    setWhisperUI(false,"Não consegui carregar o modelo de letra. Confira a internet e tente de novo.",0);
+  };
+  whisperWorker.postMessage({model,audio:samples16k},[samples16k.buffer]);
+};
 const params=new URLSearchParams(location.search);
 if(params.get("demo")==="1"){
   makeDemo().then(()=>{ const v=params.get("view"); if(v) showView(v);
