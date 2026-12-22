@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.7</title>
+<title>Ouvir MP3 — simulador v0.8</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -153,7 +153,7 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v0.7 · nada é enviado</span>
+      <span class="badge">v0.8 · nada é enviado</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
@@ -226,7 +226,7 @@
 
     <section class="card view hidden" id="view-cifra">
       <div class="studyrow" style="margin:0 0 10px">
-        <span class="note">Transpor cifra:</span>
+        <span class="note">Transpor tom (cifra e som):</span>
         <button class="small" id="btnTransDown">−</button>
         <strong id="transLabel">tom original</strong>
         <button class="small" id="btnTransUp">+</button>
@@ -334,7 +334,7 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v0.7</strong>
+  <div class="row"><label>Versão</label><strong>v0.8</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
@@ -564,7 +564,7 @@ const NOTE_FLAT=["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
 const $=id=>document.getElementById(id);
 const audio=$("audio");
 let result=null, peaks=null, selected=-1, loopA=null, loopB=null, objectUrl=null;
-let transpose=0, lyricsLines=[], timedLyrics=[], lastSegIdx=-2, seeking=false, currentName="", currentId=null, coverUrls=[], currentBlob=null;
+let transpose=0, lyricsLines=[], timedLyrics=[], lastSegIdx=-2, seeking=false, currentName="", currentId=null, coverUrls=[], currentBlob=null, studySpeed=1;
 const metro={on:false,bpm:96,original:96,subdiv:1,vol:0.7,pan:0,ctx:null,gain:null,panner:null,nextClick:0,clickIdx:0};
 
 function fmt(t){ t=Math.max(0,t||0); const m=Math.floor(t/60), s=Math.floor(t%60); return m+":"+String(s).padStart(2,"0"); }
@@ -652,20 +652,72 @@ const STEM_ORDER={Voz:3,Bateria:0,Baixo:1,Guitarra:4,Piano:5,Outros:2};
 let stemState={ready:false,audios:{},blobs:{},vols:{},mute:{},solo:{}};
 function clearStems(){
   Object.values(stemState.audios).forEach(a=>{ a.pause(); URL.revokeObjectURL(a.src); });
+  Object.keys(graphNodes).forEach(name=>{
+    if(name==="Original") return;
+    try{ graphNodes[name].source.disconnect(); graphNodes[name].st.disconnect(); graphNodes[name].gain.disconnect(); }catch(e){}
+    delete graphNodes[name];
+  });
   stemState={ready:false,audios:{},blobs:{},vols:{},mute:{},solo:{}};
-  audio.volume=1;
   const pr=$("stemsPresets"); if(pr) pr.classList.add("hidden");
+}
+/* grafo de áudio: tom e andamento independentes (SoundTouch) */
+let audioCtx=null, graphReady=false, graphFailed=false;
+const graphNodes={};
+function tempoFactor(){
+  const metroFactor=(typeof metro!=="undefined"&&metro.original)?metro.bpm/metro.original:1;
+  return studySpeed*metroFactor;
+}
+function connectToGraph(name,el){
+  if(!audioCtx||!graphReady||graphNodes[name]) return;
+  try{
+    const source=audioCtx.createMediaElementSource(el);
+    const st=new AudioWorkletNode(audioCtx,"soundtouch-processor",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});
+    const gain=audioCtx.createGain();
+    source.connect(st); st.connect(gain); gain.connect(audioCtx.destination);
+    el.preservesPitch=false;
+    graphNodes[name]={source,st,gain};
+    applyPitchTempo();
+    applyStemVolumes();
+  }catch(e){ graphFailed=true; }
+}
+async function ensureAudioGraph(){
+  if(graphReady||graphFailed) { if(audioCtx&&audioCtx.state==="suspended") audioCtx.resume(); return; }
+  try{
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    await audioCtx.audioWorklet.addModule("soundtouch-processor.js");
+    graphReady=true;
+    connectToGraph("Original",audio);
+    Object.entries(stemState.audios).forEach(([name,a])=>connectToGraph(name,a));
+    if(audioCtx.state==="suspended") await audioCtx.resume();
+  }catch(e){
+    graphFailed=true;
+    audio.preservesPitch=true;
+  }
+}
+function applyPitchTempo(){
+  const rate=tempoFactor();
+  rateAll(rate);
+  Object.values(graphNodes).forEach(n=>{
+    const pr=n.st.parameters.get("playbackRate");
+    const ps=n.st.parameters.get("pitchSemitones");
+    if(pr) pr.value=rate;
+    if(ps) ps.value=transpose;
+  });
 }
 function applyStemVolumes(){
   const anySolo=Object.values(stemState.solo).some(Boolean);
   STEMS.forEach(st=>{
-    if(st.real){ audio.volume=stemState.ready?0:(stemState.vols.Original??100)/100; return; }
-    const a=stemState.audios[st.name]; if(!a) return;
-    const audible=!stemState.mute[st.name]&&(!anySolo||stemState.solo[st.name]);
-    a.volume=audible?(stemState.vols[st.name]??100)/100:0;
+    const vol=st.real
+      ? (stemState.ready?0:(stemState.vols.Original??100)/100)
+      : ((stemState.mute[st.name]||(anySolo&&!stemState.solo[st.name]))?0:(stemState.vols[st.name]??100)/100);
+    const node=graphNodes[st.name];
+    if(node) node.gain.gain.value=vol;
+    else if(st.real) audio.volume=vol;
+    else { const a=stemState.audios[st.name]; if(a) a.volume=vol; }
   });
 }
 function playAll(){
+  ensureAudioGraph();
   audio.play();
   Object.values(stemState.audios).forEach(a=>{ a.currentTime=audio.currentTime; a.playbackRate=audio.playbackRate; a.play().catch(()=>{}); });
 }
@@ -909,7 +961,8 @@ function showView(view){
   updateNow(true);
 }
 document.querySelectorAll(".speed").forEach(b=>b.onclick=()=>{
-  rateAll(parseFloat(b.dataset.speed));
+  studySpeed=parseFloat(b.dataset.speed);
+  applyPitchTempo();
   document.querySelectorAll(".speed").forEach(x=>x.classList.toggle("on",x===b));
 });
 function updateLoopLabel(){
@@ -925,6 +978,8 @@ $("btnChange").onclick=showHome;
 /* transposição da cifra */
 function setTranspose(v){
   transpose=Math.max(-11,Math.min(11,v));
+  ensureAudioGraph();
+  applyPitchTempo();
   if(result){ renderStrip(); renderCifra(); renderBars(); renderProgression(); updateNow(true);
     $("transLabel").textContent=transpose===0?"tom original":(transpose>0?"+":"")+transpose+" meio-tons"; }
 }
@@ -1009,7 +1064,7 @@ function metroSchedule(){
       g.gain.exponentialRampToValueAtTime(0.001,when+0.055);
       o.connect(g); g.connect(metro.gain); o.start(when); o.stop(when+0.07);
     }
-    metro.nextClick+=(60/metro.bpm)/metro.subdiv;
+    metro.nextClick+=(60/metro.original)/metro.subdiv;
     metro.clickIdx++;
   }
 }
@@ -1023,9 +1078,9 @@ $("metroToggle").onclick=()=>{
 $("metroVol").oninput=e=>{ metro.vol=e.target.value/100; if(metro.gain) metro.gain.gain.value=metro.vol; };
 $("metroPan").oninput=e=>{ metro.pan=e.target.value/100; if(metro.panner) metro.panner.pan.value=metro.pan; };
 document.querySelectorAll(".subdiv button").forEach(b=>b.onclick=()=>{ metro.subdiv=parseFloat(b.dataset.subdiv); metroAnchor(); updateMetroUI(); });
-$("metroUp").onclick=()=>{ metro.bpm=Math.min(240,metro.bpm+1); updateMetroUI(); };
-$("metroDown").onclick=()=>{ metro.bpm=Math.max(30,metro.bpm-1); updateMetroUI(); };
-$("metroReset").onclick=()=>{ metro.bpm=metro.original; metroAnchor(); updateMetroUI(); };
+$("metroUp").onclick=()=>{ metro.bpm=Math.min(240,metro.bpm+1); ensureAudioGraph(); applyPitchTempo(); metroAnchor(); updateMetroUI(); };
+$("metroDown").onclick=()=>{ metro.bpm=Math.max(30,metro.bpm-1); ensureAudioGraph(); applyPitchTempo(); metroAnchor(); updateMetroUI(); };
+$("metroReset").onclick=()=>{ metro.bpm=metro.original; applyPitchTempo(); metroAnchor(); updateMetroUI(); };
 
 /* entrada de arquivo */
 const drop=$("drop"), fileInput=$("file");
@@ -1525,6 +1580,7 @@ $("btnStems").onclick=async()=>{
         const a=new Audio(URL.createObjectURL(blob));
         a.preload="auto"; a.playbackRate=audio.playbackRate;
         stemState.audios[st.name]=a;
+        connectToGraph(st.name,a);
       });
       stemState.ready=true;
       $("stemsPresets").classList.remove("hidden");
