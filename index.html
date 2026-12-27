@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — v1.1</title>
+<title>Ouvir MP3 — v1.2</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -154,7 +154,7 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v1.1 · separação na nuvem</span>
+      <span class="badge">v1.2 · separação na nuvem</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
@@ -171,9 +171,9 @@
     <div class="studyrow" style="justify-content:center">
       <label class="note" for="modoSep">Separar como:</label>
       <select id="modoSep" aria-label="Modo de separação">
-        <option value="voz-violao">Pra cantar junto (voz + acompanhamento)</option>
+        <option value="basica4">Vocais, Bateria, Baixo, Outros (4 faixas)</option><option value="vocais-instrumental">Vocais + Instrumental</option><option value="voz-violao">Pra cantar junto (voz + acompanhamento)</option>
         <option value="voz-cordas" selected>Pra tocar viola/violão junto</option>
-        <option value="banda">Banda completa (estudar cada instrumento)</option>
+        <option value="banda">Banda completa (estudar cada instrumento)</option><option value="personalizado">Separação personalizada…</option>
       </select>
     </div>
     <div class="studyrow" style="justify-content:center">
@@ -214,13 +214,18 @@
       <div class="studyrow">
         <button class="small" id="btnSeparar">Separar na nuvem</button>
         <select id="modoSep2" aria-label="Modo de separação">
-          <option value="voz-violao">Pra cantar junto</option>
+          <option value="basica4">Vocais, Bateria, Baixo, Outros</option><option value="vocais-instrumental">Vocais + Instrumental</option><option value="voz-violao">Pra cantar junto</option>
           <option value="voz-cordas" selected>Pra tocar junto</option>
-          <option value="banda">Banda completa</option>
+          <option value="banda">Banda completa</option><option value="personalizado">Personalizada…</option>
         </select>
+        <label class="note"><input type="checkbox" id="chkHifi"> HI-FI (qualidade maior, download maior)</label>
         <button class="small preset" data-preset="karaoke">Karaokê</button>
         <button class="small preset" data-preset="voz">Só voz</button>
         <button class="small preset" data-preset="tudo">Tudo</button>
+      </div>
+      <div id="painelInstrumentos" class="hidden" style="margin:8px 0">
+        <p class="note" style="margin:0 0 6px"><strong>O que tem nessa música?</strong> Marque os instrumentos que você quer separar:</p>
+        <div class="studyrow" id="chkInstrumentos"></div>
       </div>
       <h3>Mixer</h3>
       <div id="stems"></div>
@@ -300,7 +305,7 @@
       <span class="note" id="copyMsg"></span>
     </section>
   </main>
-  <footer>Ouvir MP3 web v1.1: separação, letra e cifra do motor novo na nuvem; projetos salvos neste navegador.</footer>
+  <footer>Ouvir MP3 web v1.2: separação, letra e cifra do motor novo na nuvem; projetos salvos neste navegador.</footer>
 </div>
 
 <div class="dock hidden" id="dock">
@@ -359,7 +364,7 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v1.1</strong>
+  <div class="row"><label>Versão</label><strong>v1.2</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
@@ -688,6 +693,8 @@ const EXTRA_DEFS={
   "voz-grave":{name:"Voz grave",icon:"VG"},"voz-aguda":{name:"Voz aguda",icon:"VA"}
 };
 const STEM_MODES={
+  "basica4":["voz","bateria","baixo","outros"],
+  "vocais-instrumental":["voz","acompanhamento"],
   "voz-violao":["voz","acompanhamento"],
   "voz-cordas":["voz","cordas","resto"],
   "banda":["voz","bateria","baixo","guitarra","piano","outros"]
@@ -834,7 +841,7 @@ function stemRow(id,def,ready,vol,extra){
 }
 function renderStems(){
   const box=$("stems"); if(!box) return; box.innerHTML="";
-  const visible=STEM_MODES[stemState.mode]||STEM_MODES["voz-cordas"];
+  const visible=stemState.mode==="personalizado"?(stemState.instrumentos||instrumentosEscolhidos()):(STEM_MODES[stemState.mode]||STEM_MODES["voz-cordas"]);
   const orig=document.createElement("div"); orig.className="stem";
   const anyReady=Object.keys(stemState.readySet).length>0;
   orig.innerHTML='<div class="nm"><span class="ic">♪</span>Original</div>'+
@@ -1812,12 +1819,16 @@ async function separarNuvem(){
   separando=true;
   const mode=$("modoSep2").value||stemState.mode;
   stemState.mode=mode;
-  const esperadas=STEM_MODES[mode];
+  const esperadas=mode==="personalizado"?instrumentosEscolhidos():(STEM_MODES[mode]||STEM_MODES["voz-cordas"]);
+  if(!esperadas.length){ $("cloudStatus").textContent="Marque pelo menos um instrumento pra separar."; separando=false; return; }
+  stemState.instrumentos=esperadas;
   const idAtual=currentId;
   cloudUI(0,"Preparando o envio pra nuvem…");
   try{
     const form=new FormData();
-    form.append("modo",mode);
+    form.append("modo",mode==="personalizado"?"banda":mode);
+    form.append("instrumentos",esperadas.join(","));
+    form.append("hifi",$("chkHifi")&&$("chkHifi").checked?"1":"0");
     form.append("arquivo",currentBlob,currentBlob.name||"musica.mp3");
     const mb=(currentBlob.size/1048576).toFixed(1);
     const job=await nuvemPostForm("/trabalho",form,p=>
@@ -2060,8 +2071,26 @@ async function importarProjeto(file){
   renderAll(currentName); persistProject();
   $("cloudStatus").textContent="Projeto importado, já separado — sem gastar nuvem.";
 }
+function instrumentosEscolhidos(){
+  return [...document.querySelectorAll("#chkInstrumentos input:checked")].map(i=>i.value);
+}
+(function montarPainel(){
+  const box=$("chkInstrumentos"); if(!box) return;
+  const nomes={voz:"Voz",bateria:"Bateria",baixo:"Baixo",guitarra:"Guitarra/Violão",piano:"Piano/Teclado",outros:"Outros",cordas:"Cordas (viola+violão)"};
+  let salvos=[]; try{ salvos=JSON.parse(localStorage.getItem("ouvir-instrumentos")||"[]"); }catch(e){}
+  box.innerHTML=Object.entries(nomes).map(([id,n])=>
+    '<label class="note" style="min-height:48px;display:inline-flex;align-items:center;gap:6px"><input type="checkbox" value="'+id+'"'+
+    ((salvos.length?salvos.includes(id):["voz","bateria","baixo","outros"].includes(id))?" checked":"")+'> '+n+'</label>').join("");
+  box.addEventListener("change",()=>{
+    localStorage.setItem("ouvir-instrumentos",JSON.stringify(instrumentosEscolhidos()));
+    if(stemState.mode==="personalizado"){ stemState.instrumentos=instrumentosEscolhidos(); renderStems(); }
+  });
+  try{ if(localStorage.getItem("ouvir-hifi")==="1") $("chkHifi").checked=true; }catch(e){}
+  $("chkHifi").onchange=e=>localStorage.setItem("ouvir-hifi",e.target.checked?"1":"0");
+})();
+function atualizarPainel(){ $("painelInstrumentos").classList.toggle("hidden",$("modoSep2").value!=="personalizado"); }
 /* modo lembrado */
-try{ const m=localStorage.getItem("ouvir-modo"); if(m&&STEM_MODES[m]){ stemState.mode=m; $("modoSep").value=m; $("modoSep2").value=m; } }catch(e){}
+try{ const m=localStorage.getItem("ouvir-modo"); if(m&&(STEM_MODES[m]||m==="personalizado")){ stemState.mode=m; $("modoSep").value=m; $("modoSep2").value=m; } }catch(e){} atualizarPainel();
 /* botões da nuvem e presets */
 $("btnSeparar").onclick=separarNuvem;
 $("btnInstrumentos").onclick=gerarInstrumentos;
@@ -2070,7 +2099,7 @@ $("btnConferir").onclick=conferirCifra;
 $("btnRefazerCifra").onclick=refazerCifra;
 $("btnExportar").onclick=exportarProjeto;
 $("modoSep").onchange=e=>{ stemState.mode=e.target.value; $("modoSep2").value=e.target.value; localStorage.setItem("ouvir-modo",e.target.value); };
-$("modoSep2").onchange=e=>{ stemState.mode=e.target.value; $("modoSep").value=e.target.value; localStorage.setItem("ouvir-modo",e.target.value); renderStems(); };
+$("modoSep2").onchange=e=>{ stemState.mode=e.target.value; $("modoSep").value=e.target.value; localStorage.setItem("ouvir-modo",e.target.value); renderStems(); atualizarPainel(); };
 document.querySelectorAll(".preset").forEach(b=>b.onclick=()=>{
   const p=b.dataset.preset;
   Object.keys(STEM_DEFS).forEach(id=>{
