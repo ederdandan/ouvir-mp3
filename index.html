@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — simulador v0.15</title>
+<title>Ouvir MP3 — v1.0</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -153,12 +153,12 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v0.15 · nada é enviado</span>
+      <span class="badge">v1.0 · separação na nuvem</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
   </header>
-  <p class="sub">Suba um MP3 e ele reconhece <strong>tom, BPM, batidas e acordes</strong> no seu aparelho, em quatro visões: mixer, cifra, compassos e diagramas.</p>
+  <p class="sub">Suba uma música e ela separa os <strong>instrumentos na nuvem</strong>, com <strong>cifra, letra, tom, BPM e batidas</strong> — mixer, cifra, compassos e diagramas, igual ao aplicativo.</p>
 
   <section class="drop" id="drop" style="text-align:left">
     <div class="homebtns">
@@ -166,7 +166,20 @@
       <button id="btnPick"><span style="font-size:1.4rem">+</span> Adicionar</button>
     </div>
     <div style="text-align:center"><button class="linkbtn" id="btnDemo">ou testar com a música de demonstração</button></div>
-    <input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" class="hidden">
+    <input type="file" id="file" class="hidden">
+    <div class="studyrow" style="justify-content:center">
+      <label class="note" for="modoSep">Separar como:</label>
+      <select id="modoSep" aria-label="Modo de separação">
+        <option value="voz-violao">Voz e violão (2 trilhas, rápido)</option>
+        <option value="voz-cordas" selected>Voz, violão e viola (cordas juntas)</option>
+        <option value="banda">Banda completa (6 trilhas)</option>
+      </select>
+    </div>
+    <div class="studyrow" style="justify-content:center">
+      <input id="linkInput" type="url" placeholder="…ou cole o link direto do arquivo (MP3/M4A/WAV)" style="flex:1;min-width:220px;background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:11px 12px;font:inherit">
+      <button class="small" id="btnLink">Importar link</button>
+    </div>
+    <p class="note" style="text-align:center">MP3, WAV, FLAC, M4A, MP4, MOV, WMA, OGG, AAC e projeto .ouvirmp3 · a música é enviada pra nossa nuvem separar e volta em trilhas</p>
     <div class="progress" id="progress">
       <div class="bar"><div class="fill" id="fill"></div></div>
       <p id="progressText">Analisando…</p>
@@ -179,7 +192,7 @@
       </select>
     </div>
     <div id="library"></div>
-    <p class="note" id="libEmpty">Nenhuma música ainda. Adicione um MP3 ou grave um trecho — a análise fica salva aqui no aparelho, pra abrir de novo sem reanalisar.</p>
+    <p class="note" id="libEmpty">Nenhuma música ainda. Adicione um arquivo ou grave um trecho — o projeto fica salvo neste navegador, pra abrir de novo já separado, sem gastar nuvem outra vez.</p>
   </section>
 
   <main id="result" class="hidden">
@@ -195,7 +208,28 @@
 
     <section class="card view" id="view-mixer">
       <canvas id="wave" width="1000" height="168" aria-label="Forma de onda, toque para pular"></canvas>
-      <p class="note">Separação de instrumentos fica no aplicativo Android. Aqui na web: cifra, compassos, diagramas, metrônomo e letra.</p>
+      <p class="note" id="cloudStatus">Separação na nuvem: as trilhas chegam aos poucos e já tocam.</p>
+      <div class="progress" id="cloudProgress"><div class="bar"><div class="fill" id="cloudFill"></div></div><p id="cloudText"></p></div>
+      <div class="studyrow">
+        <button class="small" id="btnSeparar">Separar na nuvem</button>
+        <select id="modoSep2" aria-label="Modo de separação">
+          <option value="voz-violao">Voz e violão</option>
+          <option value="voz-cordas" selected>Voz, violão e viola</option>
+          <option value="banda">Banda completa</option>
+        </select>
+        <button class="small preset" data-preset="karaoke">Karaokê</button>
+        <button class="small preset" data-preset="voz">Só voz</button>
+        <button class="small preset" data-preset="tudo">Tudo</button>
+      </div>
+      <h3>Mixer</h3>
+      <div id="stems"></div>
+      <h3>Adicionados</h3>
+      <div id="extras"><p class="note">Nenhum ainda. Gere instrumentos seguindo a cifra ou vozes de harmonia a partir da voz separada.</p></div>
+      <div class="studyrow">
+        <button class="small" id="btnInstrumentos">+ Instrumentos</button>
+        <button class="small" id="btnVozes">+ Vozes</button>
+        <button class="small" id="btnExportar">Exportar projeto .ouvirmp3</button>
+      </div>
       <h3>Estudo</h3>
       <div class="studyrow">
         <span class="note">Velocidade:</span>
@@ -215,7 +249,12 @@
         <button class="small" id="btnTransDown">−</button>
         <strong id="transLabel">tom original</strong>
         <button class="small" id="btnTransUp">+</button>
+        <button class="small" id="btnCifraSimples">Cifra simplificada</button>
+        <button class="small" id="btnCopyCifra">Copiar cifra</button>
+        <button class="small" id="btnConferir">Dupla conferência</button>
+        <button class="small" id="btnRefazerCifra">Refazer cifra (motor novo)</button>
       </div>
+      <p class="note" id="cifraStatus"></p>
       <div class="studyrow" style="margin:0 0 4px">
         <button class="small primary" id="btnWhisper">Reconhecer letra</button>
         <select id="whisperModel" aria-label="Modelo de reconhecimento de letra" style="min-height:40px">
@@ -226,7 +265,7 @@
         <button class="small hidden" id="btnWhisperCancel">Cancelar</button>
       </div>
       <div class="progress hidden" id="whisperProgress"><div id="whisperBar"></div></div>
-      <p class="note" id="whisperStatus">A letra é reconhecida no próprio aparelho. Na primeira vez o modelo baixa uma vez (prefira Wi-Fi) e fica guardado; depois funciona offline. Cantado com banda atrás, ele acerta a maior parte — confira e corrija abaixo.</p>
+      <p class="note" id="whisperStatus">A letra vem da nuvem junto com a separação. Este botão é a reserva: reconhece no próprio aparelho (na primeira vez baixa o modelo e fica guardado). Confira e corrija abaixo.</p>
       <div id="cifraLines"></div>
       <details>
         <summary>Colar ou corrigir a letra</summary>
@@ -260,7 +299,7 @@
       <span class="note" id="copyMsg"></span>
     </section>
   </main>
-  <footer>Protótipo para validar a ideia antes de entrar no CifraPalco Studio. O áudio é analisado só neste aparelho.</footer>
+  <footer>Ouvir MP3 web v1.0: separação, letra e cifra do motor novo na nuvem; projetos salvos neste navegador.</footer>
 </div>
 
 <div class="dock hidden" id="dock">
@@ -278,7 +317,7 @@
       <button class="lbl" id="btnTrans">♯ Transpor</button>
     </div>
     <nav class="bottomnav" aria-label="Visões">
-      <button data-view="mixer" class="on">Estudo</button>
+      <button data-view="mixer" class="on">Mixer</button>
       <button data-view="cifra">Cifra</button>
       <button data-view="compassos">Compassos</button>
       <button data-view="diagramas">Diagramas</button>
@@ -319,7 +358,7 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v0.15</strong>
+  <div class="row"><label>Versão</label><strong>v1.0</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
@@ -559,8 +598,13 @@ function showError(msg){ $("errorBox").innerHTML='<div class="error">'+msg+'</di
 function clearError(){ $("errorBox").innerHTML=""; }
 function useFlats(){ return result && ["F","A#","D#","G#","C#"].includes(result.key.short.replace("m","")); }
 function noteName(pc){ pc=((pc%12)+12)%12; return useFlats()?NOTE_FLAT[pc]:NOTE_NAMES[pc]; }
+let cifraSimples=false, conferencia={}, motorCifra="local", segmentosLocais=[];
+function suffixShown(seg){
+  if(!cifraSimples) return seg.suffix;
+  return (seg.suffix==="m"||seg.suffix==="m7"||seg.suffix==="dim"||seg.suffix==="m7b5"||seg.suffix==="m6"||seg.suffix==="mMaj7")?"m":"";
+}
 function segName(seg){
-  let name=noteName(seg.root+transpose)+seg.suffix;
+  let name=noteName(seg.root+transpose)+suffixShown(seg);
   const bassInterval=((seg.bassPc-seg.root)%12+12)%12;
   if(seg.bassShare>=0.6 && (bassInterval===3||bassInterval===4||bassInterval===7))
     name+="/"+noteName(seg.bassPc+transpose);
@@ -582,7 +626,8 @@ async function runAnalysis(name, samples, sampleRate){
   catch(e){ $("progress").style.display="none"; showError("Não consegui analisar esse arquivo. Tente outro MP3. ("+e.message+")"); return; }
   $("progress").style.display="none";
   peaks=computePeaks(samples,700);
-  selected=-1; loopA=loopB=null; transpose=0; lyricsLines=[]; lastSegIdx=-2;
+  selected=-1; loopA=loopB=null; transpose=0; lyricsLines=[]; timedLyrics=[]; lastSegIdx=-2;
+  conferencia={}; motorCifra="local"; segmentosLocais=[]; cifraSimples=false;
   metro.original=metro.bpm=Math.round(result.bpm); updateMetroUI(); updateLoopLabel();
   $("drop").classList.add("hidden");
   document.body.classList.add("playing");
@@ -614,7 +659,7 @@ function renderAll(name){
     '<span class="chip">'+result.beats.length+' batidas · ≈'+Math.round(result.beats.length/4)+' compassos</span>'+
     '<span class="chip">confiança média <b>'+Math.round(conf*100)+'%</b></span>'+
     '<span class="chip">'+fmt(result.duration)+'</span>';
-  $("transLabel").textContent=transpose===0?"tom original":(transpose>0?"+":"")+transpose+" meio-tons";
+  $("transLabel").textContent=transLabelText();
   renderStrip(); renderStems(); renderCifra(); renderBars(); renderProgression(); drawWave(audio.currentTime||0);
   lastSegIdx=-2; updateNow(true);
 }
@@ -624,34 +669,42 @@ function renderStrip(){
     const d=document.createElement("div");
     d.className="seg"+(i===selected?" selected":"");
     d.style.minWidth=Math.max(60,Math.min(170,(seg.end-seg.start)*24))+"px";
-    d.innerHTML='<div class="ch">'+segName(seg)+'</div><div class="tm">'+fmt(seg.start)+'</div><div class="dot" style="background:'+confColor(seg.confidence)+'"></div>';
+    d.innerHTML='<div class="ch">'+segName(seg)+(conferencia[i]?(conferencia[i].concorda?' ✓':' ⚠'):'')+'</div><div class="tm">'+fmt(seg.start)+'</div><div class="dot" style="background:'+confColor(seg.confidence)+'"></div>';
     d.title="Confiança "+Math.round(seg.confidence*100)+"%";
     d.onclick=()=>{ selected=i; seekAll(seg.start+0.01); renderStrip(); updateEditLabel(); };
     strip.appendChild(d);
   });
 }
-const STEMS=[
-  {name:"Original",icon:"♪",real:true},
-  {name:"Voz",icon:"VOZ"},{name:"Bateria",icon:"BAT"},{name:"Baixo",icon:"BX"},
-  {name:"Guitarra",icon:"GT"},{name:"Piano",icon:"PI"},{name:"Outros",icon:"OU"},
-  {name:"Instrumental",icon:"INS"}
-];
-const STEM_MODES={
-  "6":["Voz","Bateria","Baixo","Guitarra","Piano","Outros"],
-  "4":["Voz","Bateria","Baixo","Outros"],
-  "2":["Voz","Instrumental"]
+const STEM_DEFS={
+  voz:{name:"Voz",icon:"VOZ"},bateria:{name:"Bateria",icon:"BAT"},baixo:{name:"Baixo",icon:"BX"},
+  guitarra:{name:"Guitarra",icon:"GT"},piano:{name:"Piano",icon:"PI"},outros:{name:"Outros",icon:"OU"},
+  cordas:{name:"Cordas (violão + viola)",icon:"COR"},acompanhamento:{name:"Acompanhamento",icon:"AC"},
+  resto:{name:"Resto da banda",icon:"RB"}
 };
-const STEM_ORDER={Voz:3,Bateria:0,Baixo:1,Guitarra:4,Piano:5,Outros:2};
-let stemState={ready:false,audios:{},blobs:{},vols:{},mute:{},solo:{},mode:"6"};
+const EXTRA_DEFS={
+  "pad":{name:"Pad",icon:"PAD"},"piano-gerado":{name:"Piano (gerado)",icon:"PI"},
+  "baixo-gerado":{name:"Baixo (gerado)",icon:"BX"},"bateria-gerada":{name:"Bateria (gerada)",icon:"BAT"},
+  "segunda-voz":{name:"2ª voz",icon:"2V"},"terca-voz":{name:"3ª voz",icon:"3V"},
+  "voz-grave":{name:"Voz grave",icon:"VG"},"voz-aguda":{name:"Voz aguda",icon:"VA"}
+};
+const STEM_MODES={
+  "voz-violao":["voz","acompanhamento"],
+  "voz-cordas":["voz","cordas","resto"],
+  "banda":["voz","bateria","baixo","guitarra","piano","outros"]
+};
+let stemState={ready:false,mode:"voz-cordas",audios:{},blobs:{},readySet:{},vols:{},mute:{},solo:{},
+  extraAudios:{},extraBlobs:{},extraReady:{},extraVols:{},extraMute:{}};
 function clearStems(){
-  Object.values(stemState.audios).forEach(a=>{ a.pause(); URL.revokeObjectURL(a.src); });
+  [...Object.values(stemState.audios||{}),...Object.values(stemState.extraAudios||{})]
+    .forEach(a=>{ a.pause(); URL.revokeObjectURL(a.src); });
   Object.keys(graphNodes).forEach(name=>{
     if(name==="Original") return;
     try{ graphNodes[name].source.disconnect(); graphNodes[name].st.disconnect(); graphNodes[name].gain.disconnect(); }catch(e){}
     delete graphNodes[name];
   });
-  stemState={ready:false,audios:{},blobs:{},vols:{},mute:{},solo:{}};
-  const pr=$("stemsPresets"); if(pr) pr.classList.add("hidden");
+  const mode=stemState.mode||"voz-cordas";
+  stemState={ready:false,mode,audios:{},blobs:{},readySet:{},vols:{},mute:{},solo:{},
+    extraAudios:{},extraBlobs:{},extraReady:{},extraVols:{},extraMute:{}};
 }
 /* grafo de áudio: tom e andamento independentes (SoundTouch) */
 let audioCtx=null, graphReady=false, graphFailed=false;
@@ -680,7 +733,7 @@ async function ensureAudioGraph(){
     await audioCtx.audioWorklet.addModule("soundtouch-processor.js");
     graphReady=true;
     connectToGraph("Original",audio);
-    Object.entries(stemState.audios).forEach(([name,a])=>connectToGraph(name,a));
+    Object.entries(allStemAudios()).forEach(([name,a])=>connectToGraph(name,a));
     if(audioCtx.state==="suspended") await audioCtx.resume();
   }catch(e){
     graphFailed=true;
@@ -697,68 +750,81 @@ function applyPitchTempo(){
     if(ps) ps.value=transpose;
   });
 }
+function allStemAudios(){ return {...stemState.audios,...stemState.extraAudios}; }
 function applyStemVolumes(){
   const anySolo=Object.values(stemState.solo).some(Boolean);
-  const visible=STEM_MODES[stemState.mode]||STEM_MODES["6"];
-  STEMS.filter(st=>st.real||visible.includes(st.name)).forEach(st=>{
-    const vol=st.real
-      ? (stemState.ready?0:(stemState.vols.Original??100)/100)
-      : ((stemState.mute[st.name]||(anySolo&&!stemState.solo[st.name]))?0:(stemState.vols[st.name]??100)/100);
-    const node=graphNodes[st.name];
-    if(node) node.gain.gain.value=vol;
-    else if(st.real) audio.volume=vol;
-    else { const a=stemState.audios[st.name]; if(a) a.volume=vol; }
-  });
+  const anyReady=Object.keys(stemState.readySet).length>0;
+  const origVol=anyReady?0:(stemState.vols.Original??100)/100;
+  if(graphNodes.Original) graphNodes.Original.gain.gain.value=origVol; else audio.volume=origVol;
+  for(const id of Object.keys(STEM_DEFS)){
+    const vol=(stemState.mute[id]||(anySolo&&!stemState.solo[id]))?0:(stemState.vols[id]??100)/100;
+    if(graphNodes[id]) graphNodes[id].gain.gain.value=vol;
+    else if(stemState.audios[id]) stemState.audios[id].volume=vol;
+  }
+  for(const id of Object.keys(EXTRA_DEFS)){
+    const vol=stemState.extraMute[id]?0:(stemState.extraVols[id]??50)/100;
+    if(graphNodes[id]) graphNodes[id].gain.gain.value=vol;
+    else if(stemState.extraAudios[id]) stemState.extraAudios[id].volume=vol;
+  }
 }
 function playAll(){
   ensureAudioGraph();
   audio.play();
-  Object.values(stemState.audios).forEach(a=>{ a.currentTime=audio.currentTime; a.playbackRate=audio.playbackRate; a.play().catch(()=>{}); });
+  Object.values(allStemAudios()).forEach(a=>{ try{a.currentTime=audio.currentTime;}catch(e){} a.playbackRate=audio.playbackRate; a.play().catch(()=>{}); });
 }
 function pauseAll(){
   audio.pause();
-  Object.values(stemState.audios).forEach(a=>a.pause());
+  Object.values(allStemAudios()).forEach(a=>a.pause());
+  metroStopScheduled();
 }
 function seekAll(t){
   audio.currentTime=t;
-  Object.values(stemState.audios).forEach(a=>{ a.currentTime=t; });
+  Object.values(allStemAudios()).forEach(a=>{ try{a.currentTime=t;}catch(e){} });
+  metroAnchor();
 }
 function rateAll(r){
   audio.playbackRate=r;
-  Object.values(stemState.audios).forEach(a=>{ a.playbackRate=r; });
+  Object.values(allStemAudios()).forEach(a=>{ a.playbackRate=r; });
+}
+function stemRow(id,def,ready,vol,extra){
+  const d=document.createElement("div"); d.className="stem";
+  d.innerHTML='<div class="nm"><span class="ic">'+def.icon+'</span>'+def.name+'</div>'+
+    '<input type="range" min="0" max="100" value="'+vol+'" '+(ready?'':'disabled')+' aria-label="Volume de '+def.name+'">'+
+    '<span class="acts"><button class="capabtn mute" '+(ready?'':'disabled')+'>Mudo</button>'+
+    (extra?'':'<button class="capabtn solo" '+(ready?'':'disabled')+'>Solo</button>')+
+    '<button class="capabtn down" '+(ready?'':'disabled')+' aria-label="Baixar '+def.name+'">⬇</button></span>';
+  const slider=d.querySelector("input");
+  slider.oninput=()=>{ if(extra) stemState.extraVols[id]=Number(slider.value); else stemState.vols[id]=Number(slider.value); applyStemVolumes(); persistProject(); };
+  const muteBtn=d.querySelector(".mute");
+  muteBtn.classList.toggle("on",!!(extra?stemState.extraMute[id]:stemState.mute[id]));
+  muteBtn.onclick=()=>{ if(extra) stemState.extraMute[id]=!stemState.extraMute[id]; else stemState.mute[id]=!stemState.mute[id]; renderStems(); applyStemVolumes(); };
+  const soloBtn=d.querySelector(".solo");
+  if(soloBtn){ soloBtn.classList.toggle("on",!!stemState.solo[id]);
+    soloBtn.onclick=()=>{ stemState.solo[id]=!stemState.solo[id]; renderStems(); applyStemVolumes(); }; }
+  d.querySelector(".down").onclick=()=>{
+    const blob=extra?stemState.extraBlobs[id]:stemState.blobs[id]; if(!blob) return;
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+    a.download=(currentName||"musica")+" - "+id+".mp3"; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  };
+  return d;
 }
 function renderStems(){
   const box=$("stems"); if(!box) return; box.innerHTML="";
-  const visible=STEM_MODES[stemState.mode]||STEM_MODES["6"];
-  STEMS.filter(st=>st.real||visible.includes(st.name)).forEach(st=>{
-    const ready=st.real||stemState.ready;
-    const d=document.createElement("div"); d.className="stem";
-    d.innerHTML='<div class="nm"><span class="ic">'+st.icon+'</span>'+st.name+'</div>'+
-      '<input type="range" min="0" max="100" value="'+(stemState.vols[st.name]??100)+'" '+(ready?'':'disabled')+' aria-label="Volume de '+st.name+'">'+
-      (st.real
-        ? '<span class="note">'+(stemState.ready?"trilhas no lugar":"funciona")+'</span>'
-        : '<span class="acts"><button class="capabtn mute" '+(ready?'':'disabled')+'>Mudo</button>'+
-          '<button class="capabtn solo" '+(ready?'':'disabled')+'>Solo</button>'+
-          '<button class="capabtn down" '+(ready?'':'disabled')+' aria-label="Baixar trilha '+st.name+'">⬇</button></span>');
-    const slider=d.querySelector("input");
-    slider.oninput=()=>{ stemState.vols[st.name]=Number(slider.value); applyStemVolumes(); };
-    if(!st.real){
-      const muteBtn=d.querySelector(".mute"), soloBtn=d.querySelector(".solo");
-      muteBtn.classList.toggle("on",!!stemState.mute[st.name]);
-      soloBtn.classList.toggle("on",!!stemState.solo[st.name]);
-      muteBtn.onclick=()=>{ stemState.mute[st.name]=!stemState.mute[st.name]; renderStems(); applyStemVolumes(); };
-      soloBtn.onclick=()=>{ stemState.solo[st.name]=!stemState.solo[st.name]; renderStems(); applyStemVolumes(); };
-      d.querySelector(".down").onclick=()=>{
-        const blob=stemState.blobs[st.name]; if(!blob) return;
-        const a=document.createElement("a");
-        a.href=URL.createObjectURL(blob);
-        a.download=(currentName||"musica")+" - "+st.name.toLowerCase()+".wav";
-        a.click();
-        setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-      };
-    }
-    box.appendChild(d);
-  });
+  const visible=STEM_MODES[stemState.mode]||STEM_MODES["voz-cordas"];
+  const orig=document.createElement("div"); orig.className="stem";
+  const anyReady=Object.keys(stemState.readySet).length>0;
+  orig.innerHTML='<div class="nm"><span class="ic">♪</span>Original</div>'+
+    '<input type="range" min="0" max="100" value="'+(stemState.vols.Original??100)+'" aria-label="Volume do original">'+
+    '<span class="note">'+(anyReady?"trilhas no lugar":"tocando")+'</span>';
+  orig.querySelector("input").oninput=e=>{ stemState.vols.Original=Number(e.target.value); applyStemVolumes(); };
+  box.appendChild(orig);
+  visible.forEach(id=>box.appendChild(stemRow(id,STEM_DEFS[id],!!stemState.readySet[id],stemState.vols[id]??100,false)));
+  const ex=$("extras"); if(ex){
+    const ids=Object.keys(EXTRA_DEFS).filter(id=>stemState.extraReady[id]);
+    ex.innerHTML=ids.length?"":'<p class="note">Nenhum ainda. Gere instrumentos seguindo a cifra ou vozes de harmonia a partir da voz separada.</p>';
+    ids.forEach(id=>ex.appendChild(stemRow(id,EXTRA_DEFS[id],true,stemState.extraVols[id]??50,true)));
+  }
   applyStemVolumes();
 }
 function renderCifra(){
@@ -916,10 +982,11 @@ function updateNow(force){
 function tick(){
   if(result){
     const t=audio.currentTime;
-    if(loopA!==null&&loopB!==null&&t>=loopB) seekAll(loopA);
-    if(stemState.ready&&!audio.paused){
-      Object.values(stemState.audios).forEach(a=>{
-        if(Math.abs(a.currentTime-t)>0.18) a.currentTime=t;
+    if(loopA!==null&&loopB!==null&&t>=loopB){ seekAll(loopA); }
+    if(!audio.paused){
+      Object.values(allStemAudios()).forEach(a=>{
+        if(Math.abs(a.currentTime-t)>0.18){ try{a.currentTime=t;}catch(e){} }
+        if(a.paused) a.play().catch(()=>{});
       });
     }
     if(!seeking) $("seek").value=Math.round(t/result.duration*1000);
@@ -957,7 +1024,7 @@ function showView(view){
 }
 document.querySelectorAll(".speed").forEach(b=>b.onclick=()=>{
   studySpeed=parseFloat(b.dataset.speed);
-  applyPitchTempo();
+  applyPitchTempo(); metroAnchor();
   document.querySelectorAll(".speed").forEach(x=>x.classList.toggle("on",x===b));
 });
 function updateLoopLabel(){
@@ -971,12 +1038,19 @@ $("btnLoopClear").onclick=()=>{ loopA=loopB=null; updateLoopLabel(); };
 $("btnChange").onclick=showHome;
 
 /* transposição da cifra */
+function transLabelText(){
+  if(!result||transpose===0) return "tom original";
+  const from=result.key.name, root=(result.key.root+transpose%12+12)%12;
+  const to=NOTE_PT[root]+" "+result.key.mode;
+  return from+" → "+to+" ("+(transpose>0?"+":"")+transpose+" semitom"+(Math.abs(transpose)>1?"s":"")+")";
+}
 function setTranspose(v){
-  transpose=Math.max(-11,Math.min(11,v));
+  transpose=Math.max(-6,Math.min(6,v));
   ensureAudioGraph();
   applyPitchTempo();
   if(result){ renderStrip(); renderCifra(); renderBars(); renderProgression(); updateNow(true);
-    $("transLabel").textContent=transpose===0?"tom original":(transpose>0?"+":"")+transpose+" meio-tons"; }
+    $("transLabel").textContent=transLabelText(); }
+  persistProject();
 }
 $("btnTransUp").onclick=()=>setTranspose(transpose+1);
 $("btnTransDown").onclick=()=>setTranspose(transpose-1);
@@ -1038,30 +1112,49 @@ function metroEnsureCtx(){
   if(metro.panner){ metro.panner.pan.value=metro.pan; metro.gain.connect(metro.panner); metro.panner.connect(metro.ctx.destination); }
   else metro.gain.connect(metro.ctx.destination);
 }
+let metroScheduled=[]; // {beat, osc} p/ cancelar ao pausar/buscar
+window.__metroLog=[]; // medida: cliques agendados (tempo da musica, acento)
+function metroStopScheduled(){
+  metroScheduled.forEach(x=>{ try{x.osc.stop();}catch(e){} });
+  metroScheduled=[];
+}
 function metroAnchor(){
-  if(!result) return;
-  const t=audio.currentTime;
-  const next=result.beats.find(b=>b>=t-0.02);
-  metro.nextClick=next!==undefined?next:t;
-  metro.clickIdx=0;
+  metroStopScheduled();
+  metro.scheduledKeys=new Set();
+}
+function metroClicks(){
+  // lista de cliques derivada das batidas reais: subdiv 1 = toda
+  // batida, 2 = batida + meio do caminho ate a proxima, 0.5 = uma
+  // sim uma nao. Acento no tempo 1 (batida % 4 == 0).
+  if(!result||!result.beats||!result.beats.length) return [];
+  const out=[];
+  result.beats.forEach((b,i)=>{
+    if(metro.subdiv===0.5&&i%2===1) return;
+    out.push({t:b,accent:i%4===0,key:"b"+i});
+    if(metro.subdiv===2&&i+1<result.beats.length)
+      out.push({t:(b+result.beats[i+1])/2,accent:false,key:"m"+i});
+  });
+  return out;
 }
 function metroSchedule(){
   if(!metro.on||!metro.ctx||audio.paused||!result) return;
-  const ahead=audio.currentTime+0.25*audio.playbackRate;
-  let guard=0;
-  while(metro.nextClick<ahead&&guard++<32){
-    if(metro.nextClick>=audio.currentTime-0.05){
-      const when=metro.ctx.currentTime+Math.max(0,(metro.nextClick-audio.currentTime)/audio.playbackRate);
-      const accent=metro.subdiv>=1?(metro.clickIdx%Math.round(metro.subdiv)===0):true;
-      const o=metro.ctx.createOscillator(), g=metro.ctx.createGain();
-      o.type="square"; o.frequency.value=accent?2000:1400;
-      g.gain.setValueAtTime(accent?0.5:0.3,when);
-      g.gain.exponentialRampToValueAtTime(0.001,when+0.055);
-      o.connect(g); g.connect(metro.gain); o.start(when); o.stop(when+0.07);
-    }
-    metro.nextClick+=(60/metro.original)/metro.subdiv;
-    metro.clickIdx++;
+  if(!metro.scheduledKeys) metro.scheduledKeys=new Set();
+  const now=audio.currentTime, rate=audio.playbackRate||1;
+  const ahead=now+0.35*rate;
+  for(const c of metroClicks()){
+    if(c.t<now-0.03||c.t>ahead) continue;
+    if(metro.scheduledKeys.has(c.key)) continue;
+    metro.scheduledKeys.add(c.key);
+    const when=metro.ctx.currentTime+Math.max(0,(c.t-now)/rate);
+    const o=metro.ctx.createOscillator(), g=metro.ctx.createGain();
+    o.type="square"; o.frequency.value=c.accent?2000:1400;
+    g.gain.setValueAtTime(c.accent?0.5:0.3,when);
+    g.gain.exponentialRampToValueAtTime(0.001,when+0.055);
+    o.connect(g); g.connect(metro.gain); o.start(when); o.stop(when+0.07);
+    metroScheduled.push({beat:c.t,osc:o});
+    window.__metroLog.push({beat:c.t,accent:c.accent,ctxWhen:when,songNow:now,rate});
   }
+  metroScheduled=metroScheduled.filter(x=>x.beat>=now-0.1);
 }
 $("btnMetro").onclick=()=>{ $("metroSheet").classList.remove("hidden"); updateMetroUI(); };
 $("metroClose").onclick=()=>$("metroSheet").classList.add("hidden");
@@ -1084,7 +1177,19 @@ fileInput.onchange=()=>{ if(fileInput.files[0]) loadFile(fileInput.files[0]); };
 ["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
 ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
 drop.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) loadFile(f); });
-async function loadFile(file){
+async function loadFile(file,opts){
+  opts=opts||{};
+  const ext=(file.name||"").split(".").pop().toLowerCase();
+  if(ext==="ouvirmp3"&&!opts.skipCloud){
+    try{ await importarProjeto(file); }
+    catch(e){ showError("Não consegui importar esse projeto ("+e.message+")."); }
+    return;
+  }
+  const suportadas=["mp3","wav","flac","m4a","mp4","mov","wma","ogg","aac","webm"];
+  if(ext&&!suportadas.includes(ext)){
+    showError("Formato ."+ext+" não suportado. Use MP3, WAV, FLAC, M4A, MP4, MOV ou WMA.");
+    return;
+  }
   clearError();
   $("progress").style.display="block"; $("fill").style.width="0%";
   $("progressText").textContent="Abrindo o arquivo…";
@@ -1106,13 +1211,16 @@ async function loadFile(file){
     const maxSamples=decoded.sampleRate*600;
     const samples=len>maxSamples?mono.slice(0,maxSamples):mono;
     const meta=parseID3(buf);
-    const songName=meta.title||file.name.replace(/\.[^.]+$/,"");
+    const songName=opts.nome||meta.title||file.name.replace(/\.[^.]+$/,"");
     const res=await runAnalysis(songName+(len>maxSamples?" (primeiros 10 min)":""),samples,decoded.sampleRate);
-    if(res){ setPlayerCover(meta.cover); saveSong(file,songName,meta.cover,meta.artist,meta.album).catch(()=>{}); }
+    if(res){ setPlayerCover(meta.cover);
+      await saveSong(file,songName,meta.cover,meta.artist,meta.album).catch(()=>{});
+      if(!opts.skipCloud) separarNuvem();
+    }
     ctx.close();
   }catch(e){
     $("progress").style.display="none";
-    showError("Não consegui abrir esse arquivo como áudio. Confira se é um MP3 válido e tente de novo.");
+    showError("Não consegui abrir esse arquivo como áudio ("+e.message+"). Confira o formato e tente de novo.");
   }
 }
 /* música de demonstração: C – Am – F – G a 96 BPM, gerada no aparelho */
@@ -1258,7 +1366,8 @@ async function saveSong(file,name,cover,artist,album){
   const id=await idbTx("readwrite",store=>store.add({
     name, date:Date.now(), blob:file, cover:cover||null, artist:artist||"", album:album||"", coverIdx:0,
     duration:result.duration, bpm:result.bpm, keyName:result.key.name,
-    result:JSON.parse(JSON.stringify(result)), peaks:Array.from(peaks)
+    result:JSON.parse(JSON.stringify(result)), peaks:Array.from(peaks),
+    modo:stemState.mode, stems:{}, extras:{}, lyrics:[], motorCifra:"local"
   }));
   currentId=id;
   renderLibrary();
@@ -1278,7 +1387,7 @@ async function renderLibrary(){
     const d=document.createElement("div"); d.className="songrow";
     const initials=sg.name.replace(/[^A-Za-zÀ-ÿ0-9 ]/g,"").split(" ").filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"♪";
     d.innerHTML='<div class="cover">'+initials+'</div><div style="min-width:0"><div class="t"></div><div class="s">'+
-      (sg.artist?sg.artist+" · ":"")+sg.keyName+" · "+Math.round(sg.bpm)+" BPM · "+fmt(sg.duration)+
+      (sg.artist?sg.artist+" · ":"")+(sg.stems&&Object.keys(sg.stems).length?"Separado · ":"")+sg.keyName+" · "+Math.round(sg.bpm)+" BPM · "+fmt(sg.duration)+
       '</div></div><div class="acts"><button class="capabtn">Capa</button><button class="del" aria-label="Apagar da biblioteca">🗑</button></div>';
     if(sg.cover){
       const url=URL.createObjectURL(sg.cover); coverUrls.push(url);
@@ -1310,12 +1419,24 @@ function openSong(sg){
   document.querySelectorAll(".speed").forEach(x=>x.classList.toggle("on",x.dataset.speed==="1"));
   $("btnPlay").textContent="▶";
   result=sg.result; peaks=new Float32Array(sg.peaks);
-  selected=-1; loopA=loopB=null; transpose=0; lyricsLines=[]; lastSegIdx=-2;
+  selected=-1; loopA=loopB=null; transpose=sg.transpose||0; lyricsLines=[]; lastSegIdx=-2;
   timedLyrics=sg.lyrics||[];
+  conferencia=sg.conferencia||{}; motorCifra=sg.motorCifra||"local";
+  segmentosLocais=sg.segmentosLocais||[]; cifraSimples=!!sg.cifraSimples;
+  $("btnCifraSimples").textContent=cifraSimples?"Cifra completa":"Cifra simplificada";
   $("lyricsInput").value=timedLyrics.map(l=>l.text).join("\n");
   metro.original=metro.bpm=Math.round(result.bpm); updateMetroUI(); updateLoopLabel();
   currentName=sg.name; currentId=sg.id;
   clearStems();
+  if(sg.modo){ stemState.mode=sg.modo; $("modoSep2").value=sg.modo; $("modoSep").value=sg.modo; }
+  if(sg.vols) stemState.vols=sg.vols;
+  if(sg.extraVols) stemState.extraVols=sg.extraVols;
+  for(const [id,blob] of Object.entries(sg.stems||{})) addStemAudio(id,blob,false);
+  for(const [id,blob] of Object.entries(sg.extras||{})) addStemAudio(id,blob,true);
+  stemState.ready=Object.keys(stemState.readySet).length>0;
+  $("cloudStatus").textContent=stemState.ready
+    ?"Projeto salvo neste navegador, já separado — sem gastar nuvem de novo."
+    :"Este projeto ainda não foi separado. Toque em “Separar na nuvem”.";
   setPlayerCover(sg.cover);
   $("drop").classList.add("hidden");
   document.body.classList.add("playing");
@@ -1528,6 +1649,445 @@ $("btnWhisper").onclick=async()=>{
     setWhisperUI(false,"Não consegui carregar o modelo de letra. Confira a internet e tente de novo.",0);
   };
   whisperWorker.postMessage({model,audio:samples16k},[samples16k.buffer]);
+};
+/* ===== NUVEM: separação, letra, cifra BTC, extras, conferência ===== */
+const NUVEM_URL="https://ederssilva-apps--ouvir-mp3-separador-api.us-east.modal.run";
+const NUVEM_SENHA="VZIkt1xfv8e552mqVWyD4s_IQkZD_wQa";
+let separando=false, gerando=false;
+function cloudUI(pct,texto){
+  const box=$("cloudProgress"); if(!box) return;
+  box.style.display=pct==null?"none":"block";
+  if(pct!=null) $("cloudFill").style.width=Math.round(pct*100)+"%";
+  if(texto) $("cloudStatus").textContent=texto;
+}
+async function nuvemGet(path){
+  const r=await fetch(NUVEM_URL+path,{headers:{"x-senha":NUVEM_SENHA}});
+  if(!r.ok) throw new Error("nuvem "+r.status);
+  return r;
+}
+function nuvemPostForm(path,form,onUpload){
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();
+    xhr.open("POST",NUVEM_URL+path);
+    xhr.setRequestHeader("x-senha",NUVEM_SENHA);
+    xhr.upload.onprogress=e=>{ if(e.lengthComputable&&onUpload) onUpload(e.loaded/e.total); };
+    xhr.onload=()=>{
+      if(xhr.status>=200&&xhr.status<300){ try{resolve(JSON.parse(xhr.responseText));}catch(e){reject(e);} }
+      else reject(new Error("nuvem recusou ("+xhr.status+")"));
+    };
+    xhr.onerror=()=>reject(new Error("sem conexão com a nuvem"));
+    xhr.send(form);
+  });
+}
+async function nuvemPoll(jobId,onStatus,timeoutMin){
+  const t0=Date.now();
+  while(true){
+    if(Date.now()-t0>(timeoutMin||12)*60000) throw new Error("demorou demais");
+    await new Promise(r=>setTimeout(r,2000));
+    const st=await (await nuvemGet("/trabalho/"+jobId)).json();
+    const done=await onStatus(st,Math.round((Date.now()-t0)/1000));
+    if(st.fase==="erro") throw new Error(st.erro||"erro na nuvem");
+    if(done||st.fase==="pronto") return st;
+  }
+}
+function addStemAudio(id,blob,extra){
+  const a=new Audio();
+  a.src=URL.createObjectURL(blob); a.preload="auto"; a.playbackRate=audio.playbackRate;
+  a.preservesPitch=false;
+  if(extra){ stemState.extraAudios[id]=a; stemState.extraBlobs[id]=blob; stemState.extraReady[id]=true;
+    if(stemState.extraVols[id]==null) stemState.extraVols[id]=50; }
+  else { stemState.audios[id]=a; stemState.blobs[id]=blob; stemState.readySet[id]=true; }
+  if(graphReady) connectToGraph(id,a);
+  const start=()=>{ try{a.currentTime=audio.currentTime;}catch(e){} if(!audio.paused) a.play().catch(()=>{}); };
+  a.addEventListener("canplay",start,{once:true});
+  renderStems(); applyStemVolumes();
+}
+/* cifra BTC -> segmentos encaixados nas batidas (mesma regra do app) */
+const BTC_QUAL={maj:"",min:"m","7":"7",maj7:"maj7",min7:"m7",sus4:"sus4",sus2:"sus2",dim:"dim",dim7:"dim",hdim7:"m7b5",aug:"aug",min6:"m6",maj6:"6",minmaj7:"mMaj7"};
+const RAIZ_PC={C:0,"C#":1,Db:1,D:2,"D#":3,Eb:3,E:4,F:5,"F#":6,Gb:6,G:7,"G#":8,Ab:8,A:9,"A#":10,Bb:10,B:11};
+function rotuloBtc(r){
+  r=(r||"").trim(); if(!r||r==="N"||r==="X") return null;
+  const parts=r.split(":"); if(parts.length>2) return null;
+  const root=RAIZ_PC[parts[0]]; if(root==null) return null;
+  if(parts.length===1) return {root,suffix:""};
+  const suf=BTC_QUAL[parts[1]]; if(suf==null) return null;
+  return {root,suffix:suf};
+}
+function segmentosBtc(json){
+  const lista=(json&&json.segmentos)||[]; if(!lista.length||!result) return [];
+  const beats=result.beats||[], dur=result.duration;
+  let labels=lista.map(s=>rotuloBtc(s.acorde));
+  let prev=null;
+  labels=labels.map(l=>{ if(l) prev=l; return l||prev; });
+  let next=null;
+  for(let i=labels.length-1;i>=0;i--){ if(labels[i]) next=labels[i]; else labels[i]=next; }
+  if(labels.every(l=>!l)) return [];
+  const snap=t=>{ if(!beats.length) return t;
+    let best=beats[0]; for(const b of beats) if(Math.abs(b-t)<Math.abs(best-t)) best=b; return best; };
+  let segs=lista.map((s,i)=>({
+    start:i===0?0:Math.max(0,Math.min(dur,snap(s.inicio||0))),
+    end:0,root:labels[i].root,suffix:labels[i].suffix,
+    chord:NOTE_NAMES[labels[i].root]+labels[i].suffix,
+    confidence:0.9,bassPc:labels[i].root,bassShare:0
+  }));
+  const fechar=()=>{ if(!segs.length)return; segs[0].start=0;
+    for(let i=0;i+1<segs.length;i++) segs[i].end=segs[i+1].start;
+    segs[segs.length-1].end=dur; };
+  const fundir=()=>{ const out=[];
+    for(const s of segs){ const last=out[out.length-1];
+      if(last&&last.root===s.root&&last.suffix===s.suffix) last.end=s.end; else out.push({...s}); }
+    segs=out; };
+  segs=segs.filter((s,i)=>i===0||s.start>segs[i-1].start);
+  fechar(); fundir();
+  const intervals=[]; for(let i=1;i<beats.length;i++) intervals.push(beats[i]-beats[i-1]);
+  intervals.sort((a,b)=>a-b);
+  const meia=intervals.length?intervals[Math.floor(intervals.length/2)]/2:0.4;
+  const minimo=Math.max(0.4,meia);
+  while(segs.length>1){
+    let pior=-1,menor=Infinity;
+    segs.forEach((s,i)=>{ const d=s.end-s.start; if(d<minimo&&d<menor){menor=d;pior=i;} });
+    if(pior<0) break;
+    segs.splice(pior,1); fechar(); fundir();
+  }
+  fechar();
+  return segs;
+}
+function familia(suf){ return ["m","m7","dim","m7b5","m6","mMaj7"].includes(suf)?"menor":"maior"; }
+function conferirLocal(exibidos,locais){
+  const out={};
+  if(!exibidos.length||!locais.length) return out;
+  exibidos.forEach((seg,i)=>{
+    let best=null,bestOv=0;
+    for(const l of locais){
+      const ov=Math.min(seg.end,l.end)-Math.max(seg.start,l.start);
+      if(ov>bestOv){bestOv=ov;best=l;}
+    }
+    if(best) out[i]={concorda:best.root===seg.root&&familia(best.suffix)===familia(seg.suffix),
+      local:NOTE_NAMES[best.root]+best.suffix};
+  });
+  return out;
+}
+function aplicarCifraBtc(json){
+  const novos=segmentosBtc(json);
+  if(!novos.length) return false;
+  if(motorCifra==="local") segmentosLocais=JSON.parse(JSON.stringify(result.segments));
+  result.segments=novos; motorCifra="btc";
+  conferencia=conferirLocal(novos,segmentosLocais);
+  renderStrip(); renderCifra(); renderBars(); renderProgression(); updateNow(true);
+  const ok=Object.values(conferencia).filter(c=>c.concorda).length;
+  $("cifraStatus").textContent="Cifra do motor novo (nuvem)."+
+    (Object.keys(conferencia).length?" O motor deste aparelho confirma "+ok+" de "+Object.keys(conferencia).length+" acordes (✓/⚠ na faixa).":"");
+  persistProject();
+  return true;
+}
+async function separarNuvem(){
+  if(separando||!currentBlob||!result) return;
+  separando=true;
+  const mode=$("modoSep2").value||stemState.mode;
+  stemState.mode=mode;
+  const esperadas=STEM_MODES[mode];
+  const idAtual=currentId;
+  cloudUI(0,"Preparando o envio pra nuvem…");
+  try{
+    const form=new FormData();
+    form.append("modo",mode);
+    form.append("arquivo",currentBlob,currentBlob.name||"musica.mp3");
+    const mb=(currentBlob.size/1048576).toFixed(1);
+    const job=await nuvemPostForm("/trabalho",form,p=>
+      cloudUI(p*0.2,"Enviando a música ("+mb+" MB)… "+Math.round(p*100)+"%"));
+    const baixadas=new Set(); let cifraVista=false;
+    await nuvemPoll(job.id,async(st,seg)=>{
+      if(st.prontos.includes("cifra")&&!cifraVista){
+        cifraVista=true;
+        nuvemGet("/arquivo/"+job.id+"/cifra.json").then(r=>r.json())
+          .then(j=>{ if(currentId===idAtual) aplicarCifraBtc(j); }).catch(()=>{});
+      }
+      const novas=st.prontos.filter(n=>n!=="cifra"&&!baixadas.has(n));
+      await Promise.all(novas.map(async nome=>{
+        if(nome==="letra"){
+          const lista=await (await nuvemGet("/arquivo/"+job.id+"/letra.json")).json();
+          if(currentId===idAtual&&Array.isArray(lista)&&lista.length){
+            timedLyrics=lista.map(l=>({start:l.inicio,end:l.fim,text:l.texto}));
+            lyricsLines=[];
+            $("lyricsInput").value=timedLyrics.map(l=>l.text).join("\n");
+            renderCifra(); renderBars(); updateNow(true);
+          }
+        }else if(STEM_DEFS[nome]){
+          const blob=await (await nuvemGet("/arquivo/"+job.id+"/"+nome+".mp3")).blob();
+          if(currentId===idAtual) addStemAudio(nome,blob,false);
+        }
+        baixadas.add(nome);
+      }));
+      const got=esperadas.filter(n=>baixadas.has(n)).length;
+      stemState.ready=got>=esperadas.length;
+      const faseTxt={"na fila":"Ligando a nuvem… (a primeira do dia demora mais)",
+        separando:"Separando na nuvem… "+got+" de "+esperadas.length+" trilhas",
+        letra:"Trilhas prontas! Reconhecendo a letra…",pronto:"Pronto!"}[st.fase]||st.fase;
+      cloudUI(0.2+0.8*(got/esperadas.length),faseTxt+" · "+seg+"s");
+      if(novas.length) persistProject();
+    });
+    cloudUI(1,"Pronto! Trilhas, letra e cifra na tela. Aperte o play.");
+    setTimeout(()=>cloudUI(null),4000);
+    persistProject();
+  }catch(e){
+    cloudUI(null);
+    $("cloudStatus").textContent="Não consegui separar na nuvem ("+e.message+"). Confira a internet e toque em “Separar na nuvem” pra tentar de novo — a cifra local continua valendo.";
+  }finally{ separando=false; }
+}
+async function baixarExtras(jobId,nomes){
+  const baixadas=new Set();
+  await nuvemPoll(jobId,async(st)=>{
+    const novas=st.prontos.filter(n=>nomes.includes(n)&&!baixadas.has(n));
+    await Promise.all(novas.map(async nome=>{
+      const blob=await (await nuvemGet("/arquivo/"+jobId+"/"+nome+".mp3")).blob();
+      addStemAudio(nome,blob,true); baixadas.add(nome);
+    }));
+    cloudUI(baixadas.size/nomes.length,"Gerando… "+baixadas.size+" de "+nomes.length);
+  });
+  cloudUI(1,"Pronto! Mexa nos volumes em “Adicionados”.");
+  setTimeout(()=>cloudUI(null),4000);
+  persistProject();
+}
+async function gerarInstrumentos(){
+  if(gerando||!result) return; gerando=true;
+  cloudUI(0,"Gerando instrumentos seguindo a cifra…");
+  try{
+    const r=await fetch(NUVEM_URL+"/acompanhamento",{method:"POST",
+      headers:{"x-senha":NUVEM_SENHA,"content-type":"application/json"},
+      body:JSON.stringify({duracao:result.duration,batidas:result.beats,
+        acordes:result.segments.map(s=>({inicio:s.start,fim:s.end,
+          raiz:((s.root+transpose)%12+12)%12,sufixo:s.suffix}))})});
+    if(!r.ok) throw new Error("nuvem "+r.status);
+    const job=await r.json();
+    await baixarExtras(job.id,["pad","piano-gerado","baixo-gerado","bateria-gerada"]);
+  }catch(e){ cloudUI(null); $("cloudStatus").textContent="Não consegui gerar os instrumentos agora ("+e.message+")."; }
+  finally{ gerando=false; }
+}
+async function gerarVozes(){
+  if(gerando) return;
+  if(!stemState.blobs.voz){ $("cloudStatus").textContent="Separe a música primeiro: as vozes nascem da trilha de voz."; return; }
+  gerando=true; cloudUI(0,"Gerando vozes de harmonia…");
+  try{
+    const form=new FormData(); form.append("arquivo",stemState.blobs.voz,"voz.mp3");
+    const job=await nuvemPostForm("/vozes",form,null);
+    await baixarExtras(job.id,["segunda-voz","terca-voz","voz-grave","voz-aguda"]);
+  }catch(e){ cloudUI(null); $("cloudStatus").textContent="Não consegui gerar as vozes agora ("+e.message+")."; }
+  finally{ gerando=false; }
+}
+async function conferirCifra(){
+  if(!result) return;
+  if(motorCifra==="btc"&&segmentosLocais.length){
+    conferencia=conferirLocal(result.segments,segmentosLocais);
+    const ok=Object.values(conferencia).filter(c=>c.concorda).length;
+    $("cifraStatus").textContent="Dupla conferência: o motor deste aparelho confirma "+ok+" de "+Object.keys(conferencia).length+" acordes do motor novo (✓/⚠ na faixa).";
+    renderStrip(); persistProject(); return;
+  }
+  const harmonia=["cordas","acompanhamento","guitarra","piano","outros"].find(n=>stemState.blobs[n]);
+  if(!harmonia){ $("cifraStatus").textContent="Separe a música primeiro pra conferir a cifra com uma segunda análise."; return; }
+  $("cifraStatus").textContent="Conferindo a cifra com uma segunda análise na nuvem…";
+  try{
+    const form=new FormData();
+    form.append("arquivo",stemState.blobs[harmonia],"harmonia.mp3");
+    form.append("acordes",JSON.stringify(result.segments.map(s=>
+      ({inicio:s.start,fim:s.end,raiz:s.root,sufixo:s.suffix}))));
+    const job=await nuvemPostForm("/conferir",form,null);
+    await nuvemPoll(job.id,async()=>false);
+    const lista=await (await nuvemGet("/arquivo/"+job.id+"/conferencia.json")).json();
+    conferencia={}; lista.forEach((c,i)=>conferencia[i]=c);
+    const ok=lista.filter(c=>c.concorda).length;
+    $("cifraStatus").textContent="Dupla conferência: "+ok+" de "+lista.length+" acordes confirmados pela segunda análise (✓/⚠ na faixa).";
+    renderStrip(); persistProject();
+  }catch(e){ $("cifraStatus").textContent="Não consegui conferir a cifra agora ("+e.message+")."; }
+}
+async function refazerCifra(){
+  if(!currentBlob||!result||separando) return;
+  $("cifraStatus").textContent="Refazendo a cifra no motor novo…";
+  try{
+    const form=new FormData();
+    form.append("arquivo",currentBlob,currentBlob.name||"musica.mp3");
+    const job=await nuvemPostForm("/cifra",form,p=>
+      $("cifraStatus").textContent="Enviando pro motor novo… "+Math.round(p*100)+"%");
+    await nuvemPoll(job.id,async(st,seg)=>{
+      $("cifraStatus").textContent="Motor novo ouvindo a música… "+seg+"s";
+      return st.prontos.includes("cifra");
+    },6);
+    const json=await (await nuvemGet("/arquivo/"+job.id+"/cifra.json")).json();
+    if(!aplicarCifraBtc(json)) throw new Error("cifra vazia");
+  }catch(e){ $("cifraStatus").textContent="Não consegui refazer a cifra agora ("+e.message+"). A atual ficou como estava."; }
+}
+/* persistência do projeto (trilhas/extras/cifra/letra) no IndexedDB */
+let persistTimer=null;
+function persistProject(){
+  if(currentId==null||!result) return;
+  clearTimeout(persistTimer);
+  persistTimer=setTimeout(async()=>{
+    try{
+      const songs=await idbTx("readonly",store=>store.getAll())||[];
+      const sg=songs.find(x=>x.id===currentId); if(!sg) return;
+      sg.result=JSON.parse(JSON.stringify(result));
+      sg.lyrics=timedLyrics; sg.motorCifra=motorCifra;
+      sg.segmentosLocais=segmentosLocais; sg.conferencia=conferencia;
+      sg.modo=stemState.mode; sg.transpose=transpose; sg.cifraSimples=cifraSimples;
+      sg.stems={...stemState.blobs}; sg.extras={...stemState.extraBlobs};
+      sg.vols=stemState.vols; sg.extraVols=stemState.extraVols;
+      await idbTx("readwrite",store=>store.put(sg));
+    }catch(e){}
+  },400);
+}
+/* exportar/importar .ouvirmp3 (zip compatível com o app: meta.json + musica.* + trilhas) */
+const CRC_TABLE=(()=>{ const t=[]; for(let n=0;n<256;n++){ let c=n;
+  for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(bytes){ let c=0xFFFFFFFF;
+  for(const b of bytes) c=CRC_TABLE[(c^b)&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+async function zipStore(files){ // files: [{name, blob}]
+  const enc=new TextEncoder(); const chunks=[]; const central=[]; let offset=0;
+  for(const f of files){
+    const data=new Uint8Array(await f.blob.arrayBuffer());
+    const name=enc.encode(f.name); const crc=crc32(data);
+    const head=new DataView(new ArrayBuffer(30));
+    head.setUint32(0,0x04034b50,true); head.setUint16(4,20,true);
+    head.setUint32(14,crc,true); head.setUint32(18,data.length,true);
+    head.setUint32(22,data.length,true); head.setUint16(26,name.length,true);
+    chunks.push(new Uint8Array(head.buffer),name,data);
+    const cen=new DataView(new ArrayBuffer(46));
+    cen.setUint32(0,0x02014b50,true); cen.setUint16(4,20,true); cen.setUint16(6,20,true);
+    cen.setUint32(16,crc,true); cen.setUint32(20,data.length,true);
+    cen.setUint32(24,data.length,true); cen.setUint16(28,name.length,true);
+    cen.setUint32(42,offset,true);
+    central.push(new Uint8Array(cen.buffer),name);
+    offset+=30+name.length+data.length;
+  }
+  const centralSize=central.reduce((a,c)=>a+c.length,0);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(8,files.length,true);
+  end.setUint16(10,files.length,true); end.setUint32(12,centralSize,true);
+  end.setUint32(16,offset,true);
+  return new Blob([...chunks,...central,new Uint8Array(end.buffer)],{type:"application/zip"});
+}
+async function unzipProject(file){
+  const buf=new Uint8Array(await file.arrayBuffer());
+  const view=new DataView(buf.buffer); const out={};
+  let pos=0;
+  while(pos+30<=buf.length&&view.getUint32(pos,true)===0x04034b50){
+    const method=view.getUint16(pos+8,true);
+    const size=view.getUint32(pos+18,true);
+    const nameLen=view.getUint16(pos+26,true);
+    const extraLen=view.getUint16(pos+28,true);
+    const name=new TextDecoder().decode(buf.subarray(pos+30,pos+30+nameLen));
+    const start=pos+30+nameLen+extraLen;
+    let data=buf.subarray(start,start+size);
+    if(method===8){
+      const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      data=new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    out[name.split("/").pop()]=new Blob([data]);
+    pos=start+size;
+  }
+  return out;
+}
+async function exportarProjeto(){
+  if(!currentBlob||!result) return;
+  const ext=(currentBlob.name||"musica.mp3").split(".").pop();
+  const meta={id:String(currentId||Date.now()),nome:currentName,artista:"",
+    data:new Date().toISOString(),transpose,arquivo:"musica."+ext,
+    cifraSimples,modoSeparacao:stemState.mode,
+    letra:timedLyrics.map(l=>({inicio:l.start,fim:l.end,texto:l.text})),
+    conferencia:Object.fromEntries(Object.entries(conferencia).map(([k,v])=>[k,v])),
+    analise:{versao:3,duration:result.duration,bpm:result.bpm,
+      keyName:result.key.name,keyShort:result.key.short,beats:result.beats,
+      motor:motorCifra,segments:result.segments,segmentosLocais}};
+  const files=[{name:"meta.json",blob:new Blob([JSON.stringify(meta)],{type:"application/json"})},
+    {name:"musica."+ext,blob:currentBlob}];
+  for(const [id,blob] of Object.entries(stemState.blobs)) files.push({name:id+".mp3",blob});
+  for(const [id,blob] of Object.entries(stemState.extraBlobs)) files.push({name:id+".mp3",blob});
+  const zip=await zipStore(files);
+  const a=document.createElement("a"); a.href=URL.createObjectURL(zip);
+  a.download=(currentName||"projeto")+".ouvirmp3"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+async function importarProjeto(file){
+  const parts=await unzipProject(file);
+  const musicaName=Object.keys(parts).find(n=>n.startsWith("musica."));
+  if(!musicaName) throw new Error("o arquivo não tem a música dentro");
+  let meta={};
+  if(parts["meta.json"]) meta=JSON.parse(await parts["meta.json"].text());
+  const musica=new File([parts[musicaName]],musicaName);
+  await loadFile(musica,{skipCloud:true,nome:meta.nome});
+  // restaura trilhas/extras/letra/cifra do pacote sem gastar nuvem
+  for(const id of Object.keys(STEM_DEFS))
+    if(parts[id+".mp3"]) addStemAudio(id,parts[id+".mp3"],false);
+  for(const id of Object.keys(EXTRA_DEFS))
+    if(parts[id+".mp3"]) addStemAudio(id,parts[id+".mp3"],true);
+  stemState.ready=Object.keys(stemState.readySet).length>0;
+  if(meta.modoSeparacao){ stemState.mode=meta.modoSeparacao; $("modoSep2").value=meta.modoSeparacao; }
+  if(meta.letra&&meta.letra.length){
+    timedLyrics=meta.letra.map(l=>({start:l.inicio,end:l.fim,text:l.texto}));
+    $("lyricsInput").value=timedLyrics.map(l=>l.text).join("\n");
+  }
+  if(meta.analise&&meta.analise.segments){
+    result.segments=meta.analise.segments;
+    segmentosLocais=meta.analise.segmentosLocais||[];
+    motorCifra=meta.analise.motor||"local";
+    conferencia=meta.conferencia||{};
+  }
+  renderAll(currentName); persistProject();
+  $("cloudStatus").textContent="Projeto importado, já separado — sem gastar nuvem.";
+}
+/* botões da nuvem e presets */
+$("btnSeparar").onclick=separarNuvem;
+$("btnInstrumentos").onclick=gerarInstrumentos;
+$("btnVozes").onclick=gerarVozes;
+$("btnConferir").onclick=conferirCifra;
+$("btnRefazerCifra").onclick=refazerCifra;
+$("btnExportar").onclick=exportarProjeto;
+$("modoSep").onchange=e=>{ stemState.mode=e.target.value; $("modoSep2").value=e.target.value; };
+$("modoSep2").onchange=e=>{ stemState.mode=e.target.value; $("modoSep").value=e.target.value; renderStems(); };
+document.querySelectorAll(".preset").forEach(b=>b.onclick=()=>{
+  const p=b.dataset.preset;
+  Object.keys(STEM_DEFS).forEach(id=>{
+    stemState.mute[id]=p==="karaoke"?id==="voz":p==="voz"?id!=="voz":false;
+    stemState.solo[id]=false;
+  });
+  renderStems(); applyStemVolumes();
+});
+$("btnCifraSimples").onclick=()=>{
+  cifraSimples=!cifraSimples;
+  $("btnCifraSimples").textContent=cifraSimples?"Cifra completa":"Cifra simplificada";
+  $("btnCifraSimples").classList.toggle("on",cifraSimples);
+  if(result){ renderStrip(); renderCifra(); renderBars(); renderProgression(); updateNow(true); }
+  persistProject();
+};
+$("btnCopyCifra").onclick=async()=>{
+  if(!result) return;
+  const lines=[];
+  if(timedLyrics.length){
+    for(const l of timedLyrics){
+      const chords=result.segments.filter(s=>s.start>=l.start&&s.start<l.end).map(segName);
+      if(chords.length) lines.push(chords.join("  "));
+      lines.push(l.text);
+    }
+  }else{
+    lines.push(result.segments.map(segName).join("  "));
+  }
+  try{ await navigator.clipboard.writeText(lines.join("\n"));
+    $("cifraStatus").textContent="Cifra copiada."; }
+  catch(e){ $("cifraStatus").textContent=lines.join(" · "); }
+};
+$("btnLink").onclick=async()=>{
+  const url=$("linkInput").value.trim();
+  if(!url) return;
+  clearError();
+  $("progress").style.display="block"; $("progressText").textContent="Baixando do link…";
+  try{
+    const r=await fetch(url);
+    if(!r.ok) throw new Error("link respondeu "+r.status);
+    const blob=await r.blob();
+    const name=decodeURIComponent(url.split("/").pop().split("?")[0])||"musica.mp3";
+    await loadFile(new File([blob],name,{type:blob.type}));
+  }catch(e){
+    $("progress").style.display="none";
+    showError("Não consegui baixar esse link ("+e.message+"). Links de streaming (YouTube/Spotify) não funcionam — precisa ser o link direto do arquivo, e o servidor precisa liberar o acesso (CORS).");
+  }
 };
 const params=new URLSearchParams(location.search);
 if(params.get("demo")==="1"){

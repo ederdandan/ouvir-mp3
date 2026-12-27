@@ -1,6 +1,6 @@
 # Ouvir MP3
 
-Simulador para validar a ideia de reconhecer, a partir de um MP3, o **tom, o andamento (BPM), as batidas e os acordes** de uma música — tudo processado no próprio aparelho, sem enviar o áudio para servidor nenhum.
+**v1.0 — paridade com o aplicativo Android.** A música é enviada pra nossa nuvem, que separa os instrumentos (voz e violão / voz, violão e viola / banda completa), reconhece a letra e gera a cifra pelo motor novo; tom, BPM e batidas são detectados no navegador. Mixer com volume/mudo/solo e presets, cifra com letra sincronizada (simplificada/completa, copiar, dupla conferência), compassos, diagramas, metrônomo clicando nas batidas reais da música, instrumentos e vozes gerados, projetos salvos no navegador e exportar/importar `.ouvirmp3` (compatível com o app).
 
 **Teste aqui:** https://ederdandan.github.io/ouvir-mp3/
 
@@ -24,4 +24,4 @@ As abas Letra e Instrumentos na tela são maquete das fases 2 e 3, ainda sem rec
 
 ## Privacidade
 
-O MP3 nunca sai do aparelho: a análise roda localmente na página. Nada é enviado, gravado ou compartilhado.
+A música é enviada pra nuvem do próprio projeto só pra separar, reconhecer a letra e cifrar; os projetos ficam salvos no navegador. Ferramenta pessoal, sem uso comercial.
