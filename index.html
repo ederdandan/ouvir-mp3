@@ -137,7 +137,7 @@
   .cover{width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,#2a3358,#173f3a);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent);font-size:1rem;overflow:hidden;flex:0 0 52px}
   .cover img{width:100%;height:100%;object-fit:cover;display:block}
   .songrow .acts{display:flex;gap:2px;align-items:center}
-  .capabtn{background:none;border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:6px 10px;min-height:38px;font-size:.82rem;font-weight:700}
+  .capabtn{min-height:48px;min-width:48px;background:none;border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:6px 10px;min-height:38px;font-size:.82rem;font-weight:700}
   .capabtn.on{background:var(--accent);color:#1a1206;border-color:var(--accent)}
   .stem .acts{display:flex;gap:4px}
   .songrow .t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -146,6 +146,7 @@
   .miniplayer{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--border);border-radius:999px;padding:8px 10px 8px 18px;display:flex;align-items:center;gap:10px;z-index:25;max-width:880px;margin:0 auto;box-shadow:0 10px 30px rgba(0,0,0,.45)}
   .miniplayer .t{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
   .miniplayer button{border:none;background:none;font-size:1.2rem;padding:8px 10px;min-height:44px}
+.primarybig{font-size:1.15rem;padding:18px 28px}.preset.on{background:var(--accent,#2dd4bf);color:#06251f;font-weight:800}
 </style>
 </head>
 <body>
@@ -153,7 +154,7 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v1.0 · separação na nuvem</span>
+      <span class="badge">v1.1 · separação na nuvem</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
@@ -163,16 +164,16 @@
   <section class="drop" id="drop" style="text-align:left">
     <div class="homebtns">
       <button id="btnRecord"><span class="recdot"></span><span id="recordLabel">Gravar</span></button>
-      <button id="btnPick"><span style="font-size:1.4rem">+</span> Adicionar</button>
+      <button id="btnPick" class="primarybig"><span style="font-size:1.4rem">+</span> Adicionar música</button>
     </div>
-    <div style="text-align:center"><button class="linkbtn" id="btnDemo">ou testar com a música de demonstração</button></div>
+    <div style="text-align:center"><button class="linkbtn" id="btnDemo">Ver como fica (demonstração)</button></div>
     <input type="file" id="file" class="hidden">
     <div class="studyrow" style="justify-content:center">
       <label class="note" for="modoSep">Separar como:</label>
       <select id="modoSep" aria-label="Modo de separação">
-        <option value="voz-violao">Voz e violão (2 trilhas, rápido)</option>
-        <option value="voz-cordas" selected>Voz, violão e viola (cordas juntas)</option>
-        <option value="banda">Banda completa (6 trilhas)</option>
+        <option value="voz-violao">Pra cantar junto (voz + acompanhamento)</option>
+        <option value="voz-cordas" selected>Pra tocar viola/violão junto</option>
+        <option value="banda">Banda completa (estudar cada instrumento)</option>
       </select>
     </div>
     <div class="studyrow" style="justify-content:center">
@@ -185,9 +186,9 @@
       <p id="progressText">Analisando…</p>
     </div>
     <div id="errorBox"></div>
-    <input id="search" type="search" placeholder="Buscar na biblioteca…" aria-label="Buscar na biblioteca">
+    <input id="search" type="search" class="hidden" placeholder="Buscar no repertório…" aria-label="Buscar no repertório">
     <div class="libhead"><strong id="libCount">Todas (0)</strong>
-      <select id="libSort" aria-label="Ordenar biblioteca">
+      <select id="libSort" aria-label="Ordenar repertório">
         <option value="data">Data</option><option value="nome">Nome</option>
       </select>
     </div>
@@ -202,7 +203,7 @@
         <div class="songname" id="songName"></div>
         <div class="chips" id="chips"></div>
       </div>
-      <button class="small" id="btnChange">‹ Biblioteca</button>
+      <button class="small" id="btnChange">‹ Repertório</button>
     </div>
     <div class="strip" id="strip" aria-label="Acordes da música"></div>
 
@@ -213,8 +214,8 @@
       <div class="studyrow">
         <button class="small" id="btnSeparar">Separar na nuvem</button>
         <select id="modoSep2" aria-label="Modo de separação">
-          <option value="voz-violao">Voz e violão</option>
-          <option value="voz-cordas" selected>Voz, violão e viola</option>
+          <option value="voz-violao">Pra cantar junto</option>
+          <option value="voz-cordas" selected>Pra tocar junto</option>
           <option value="banda">Banda completa</option>
         </select>
         <button class="small preset" data-preset="karaoke">Karaokê</button>
@@ -228,7 +229,7 @@
       <div class="studyrow">
         <button class="small" id="btnInstrumentos">+ Instrumentos</button>
         <button class="small" id="btnVozes">+ Vozes</button>
-        <button class="small" id="btnExportar">Exportar projeto .ouvirmp3</button>
+        <button class="small" id="btnExportar">Compartilhar projeto</button>
       </div>
       <h3>Estudo</h3>
       <div class="studyrow">
@@ -299,7 +300,7 @@
       <span class="note" id="copyMsg"></span>
     </section>
   </main>
-  <footer>Ouvir MP3 web v1.0: separação, letra e cifra do motor novo na nuvem; projetos salvos neste navegador.</footer>
+  <footer>Ouvir MP3 web v1.1: separação, letra e cifra do motor novo na nuvem; projetos salvos neste navegador.</footer>
 </div>
 
 <div class="dock hidden" id="dock">
@@ -656,8 +657,7 @@ function renderAll(name){
   $("chips").innerHTML=
     '<span class="chip">Tom <b>'+result.key.name+'</b> (rel. '+result.key.relative+')</span>'+
     '<span class="chip"><b>'+Math.round(result.bpm)+' BPM</b></span>'+
-    '<span class="chip">'+result.beats.length+' batidas · ≈'+Math.round(result.beats.length/4)+' compassos</span>'+
-    '<span class="chip">confiança média <b>'+Math.round(conf*100)+'%</b></span>'+
+
     '<span class="chip">'+fmt(result.duration)+'</span>';
   $("transLabel").textContent=transLabelText();
   renderStrip(); renderStems(); renderCifra(); renderBars(); renderProgression(); drawWave(audio.currentTime||0);
@@ -719,9 +719,13 @@ function connectToGraph(name,el){
     const source=audioCtx.createMediaElementSource(el);
     const st=new AudioWorkletNode(audioCtx,"soundtouch-processor",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});
     const gain=audioCtx.createGain();
-    source.connect(st); st.connect(gain); gain.connect(audioCtx.destination);
+    const bypass=audioCtx.createGain(); bypass.gain.value=1;
+    const stGain=audioCtx.createGain(); stGain.gain.value=0;
+    source.connect(bypass); bypass.connect(gain);
+    source.connect(st); st.connect(stGain); stGain.connect(gain);
+    gain.connect(audioCtx.destination);
     el.preservesPitch=false;
-    graphNodes[name]={source,st,gain};
+    graphNodes[name]={source,st,gain,bypass,stGain};
     applyPitchTempo();
     applyStemVolumes();
   }catch(e){ graphFailed=true; }
@@ -743,11 +747,14 @@ async function ensureAudioGraph(){
 function applyPitchTempo(){
   const rate=tempoFactor();
   rateAll(rate);
+  const direto=(transpose===0&&Math.abs(rate-1)<0.001);
   Object.values(graphNodes).forEach(n=>{
     const pr=n.st.parameters.get("playbackRate");
     const ps=n.st.parameters.get("pitchSemitones");
     if(pr) pr.value=rate;
     if(ps) ps.value=transpose;
+    if(n.bypass) n.bypass.gain.value=direto?1:0;
+    if(n.stGain) n.stGain.gain.value=direto?0:1;
   });
 }
 function allStemAudios(){ return {...stemState.audios,...stemState.extraAudios}; }
@@ -767,10 +774,26 @@ function applyStemVolumes(){
     else if(stemState.extraAudios[id]) stemState.extraAudios[id].volume=vol;
   }
 }
+function audivel(id,extra){
+  if(extra) return !!stemState.extraReady[id]&&!stemState.extraMute[id];
+  const anySolo=Object.values(stemState.solo).some(Boolean);
+  return !!stemState.readySet[id]&&!stemState.mute[id]&&(!anySolo||!!stemState.solo[id]);
+}
+function syncPlayback(){
+  // So decodifica quem esta audivel: mutado/fora do solo pausa (anti-picote)
+  for(const [id,a] of Object.entries(stemState.audios)){
+    if(audivel(id,false)){ if(!audio.paused&&a.paused){ try{a.currentTime=audio.currentTime;}catch(e){} a.playbackRate=audio.playbackRate; a.play().catch(()=>{}); } }
+    else if(!a.paused) a.pause();
+  }
+  for(const [id,a] of Object.entries(stemState.extraAudios)){
+    if(audivel(id,true)){ if(!audio.paused&&a.paused){ try{a.currentTime=audio.currentTime;}catch(e){} a.playbackRate=audio.playbackRate; a.play().catch(()=>{}); } }
+    else if(!a.paused) a.pause();
+  }
+}
 function playAll(){
   ensureAudioGraph();
   audio.play();
-  Object.values(allStemAudios()).forEach(a=>{ try{a.currentTime=audio.currentTime;}catch(e){} a.playbackRate=audio.playbackRate; a.play().catch(()=>{}); });
+  syncPlayback();
 }
 function pauseAll(){
   audio.pause();
@@ -794,13 +817,13 @@ function stemRow(id,def,ready,vol,extra){
     (extra?'':'<button class="capabtn solo" '+(ready?'':'disabled')+'>Solo</button>')+
     '<button class="capabtn down" '+(ready?'':'disabled')+' aria-label="Baixar '+def.name+'">⬇</button></span>';
   const slider=d.querySelector("input");
-  slider.oninput=()=>{ if(extra) stemState.extraVols[id]=Number(slider.value); else stemState.vols[id]=Number(slider.value); applyStemVolumes(); persistProject(); };
+  slider.oninput=()=>{ if(extra) stemState.extraVols[id]=Number(slider.value); else stemState.vols[id]=Number(slider.value); applyStemVolumes(); syncPlayback(); persistProject(); };
   const muteBtn=d.querySelector(".mute");
   muteBtn.classList.toggle("on",!!(extra?stemState.extraMute[id]:stemState.mute[id]));
   muteBtn.onclick=()=>{ if(extra) stemState.extraMute[id]=!stemState.extraMute[id]; else stemState.mute[id]=!stemState.mute[id]; renderStems(); applyStemVolumes(); };
   const soloBtn=d.querySelector(".solo");
   if(soloBtn){ soloBtn.classList.toggle("on",!!stemState.solo[id]);
-    soloBtn.onclick=()=>{ stemState.solo[id]=!stemState.solo[id]; renderStems(); applyStemVolumes(); }; }
+    soloBtn.onclick=()=>{ stemState.solo[id]=!stemState.solo[id]; renderStems(); applyStemVolumes(); syncPlayback(); syncPlayback(); }; }
   d.querySelector(".down").onclick=()=>{
     const blob=extra?stemState.extraBlobs[id]:stemState.blobs[id]; if(!blob) return;
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
@@ -1101,7 +1124,7 @@ function updateMetroUI(){
   $("metroBpm").textContent=metro.bpm;
   $("metroName").textContent=tempoName(metro.bpm);
   $("metroToggle").classList.toggle("on",metro.on);
-  $("btnMetro").classList.toggle("on",metro.on);
+  $("btnMetro").classList.toggle("on",metro.on); $("btnMetro").textContent="Metrônomo "+Math.round(metro.bpm||0);
   document.querySelectorAll(".subdiv button").forEach(b=>b.classList.toggle("on",parseFloat(b.dataset.subdiv)===metro.subdiv));
 }
 function metroEnsureCtx(){
@@ -1156,7 +1179,11 @@ function metroSchedule(){
   }
   metroScheduled=metroScheduled.filter(x=>x.beat>=now-0.1);
 }
-$("btnMetro").onclick=()=>{ $("metroSheet").classList.remove("hidden"); updateMetroUI(); };
+let metroPressTimer=null,metroLong=false;
+$("btnMetro").addEventListener("pointerdown",()=>{ metroLong=false;
+  metroPressTimer=setTimeout(()=>{ metroLong=true; $("metroSheet").classList.remove("hidden"); updateMetroUI(); },550); });
+$("btnMetro").addEventListener("pointerup",()=>{ clearTimeout(metroPressTimer);
+  if(!metroLong) $("metroToggle").click(); });
 $("metroClose").onclick=()=>$("metroSheet").classList.add("hidden");
 $("metroToggle").onclick=()=>{
   metro.on=!metro.on;
@@ -1379,7 +1406,7 @@ async function renderLibrary(){
   const sort=$("libSort").value;
   songs=songs.filter(sg=>sg.name.toLowerCase().includes(q));
   songs.sort((a,b)=>sort==="nome"?a.name.localeCompare(b.name):b.date-a.date);
-  $("libCount").textContent="Todas ("+songs.length+")";
+  $("libCount").textContent="Repertório ("+songs.length+")"; $("search").classList.toggle("hidden",songs.length<4);
   $("libEmpty").classList.toggle("hidden",songs.length>0);
   const box=$("library"); box.innerHTML="";
   coverUrls.forEach(u=>URL.revokeObjectURL(u)); coverUrls=[];
@@ -2033,6 +2060,8 @@ async function importarProjeto(file){
   renderAll(currentName); persistProject();
   $("cloudStatus").textContent="Projeto importado, já separado — sem gastar nuvem.";
 }
+/* modo lembrado */
+try{ const m=localStorage.getItem("ouvir-modo"); if(m&&STEM_MODES[m]){ stemState.mode=m; $("modoSep").value=m; $("modoSep2").value=m; } }catch(e){}
 /* botões da nuvem e presets */
 $("btnSeparar").onclick=separarNuvem;
 $("btnInstrumentos").onclick=gerarInstrumentos;
@@ -2040,15 +2069,16 @@ $("btnVozes").onclick=gerarVozes;
 $("btnConferir").onclick=conferirCifra;
 $("btnRefazerCifra").onclick=refazerCifra;
 $("btnExportar").onclick=exportarProjeto;
-$("modoSep").onchange=e=>{ stemState.mode=e.target.value; $("modoSep2").value=e.target.value; };
-$("modoSep2").onchange=e=>{ stemState.mode=e.target.value; $("modoSep").value=e.target.value; renderStems(); };
+$("modoSep").onchange=e=>{ stemState.mode=e.target.value; $("modoSep2").value=e.target.value; localStorage.setItem("ouvir-modo",e.target.value); };
+$("modoSep2").onchange=e=>{ stemState.mode=e.target.value; $("modoSep").value=e.target.value; localStorage.setItem("ouvir-modo",e.target.value); renderStems(); };
 document.querySelectorAll(".preset").forEach(b=>b.onclick=()=>{
   const p=b.dataset.preset;
   Object.keys(STEM_DEFS).forEach(id=>{
     stemState.mute[id]=p==="karaoke"?id==="voz":p==="voz"?id!=="voz":false;
     stemState.solo[id]=false;
   });
-  renderStems(); applyStemVolumes();
+  document.querySelectorAll(".preset").forEach(x=>x.classList.toggle("on",x===b));
+  renderStems(); applyStemVolumes(); syncPlayback();
 });
 $("btnCifraSimples").onclick=()=>{
   cifraSimples=!cifraSimples;
