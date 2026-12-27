@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ouvir MP3 — v1.2</title>
+<title>Ouvir MP3 — v1.3</title>
 <meta name="theme-color" content="#10131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -154,12 +154,12 @@
   <header id="pageHead">
     <h1>Ouvir MP3</h1>
     <span style="display:flex;gap:6px;align-items:center">
-      <span class="badge">v1.2 · separação na nuvem</span>
+      <span class="badge">v1.3 · separação na nuvem</span>
       <button class="small hidden" id="btnInstall">Instalar app</button>
       <button class="small" id="btnSettings">Ajustes</button>
     </span>
   </header>
-  <p class="sub">Suba uma música e ela separa os <strong>instrumentos na nuvem</strong>, com <strong>cifra, letra, tom, BPM e batidas</strong> — mixer, cifra, compassos e diagramas, igual ao aplicativo.</p>
+  <p class="sub">Separe os instrumentos e veja a cifra com a letra.</p>
 
   <section class="drop" id="drop" style="text-align:left">
     <div class="homebtns">
@@ -176,11 +176,11 @@
         <option value="banda">Banda completa (estudar cada instrumento)</option><option value="personalizado">Separação personalizada…</option>
       </select>
     </div>
+    <details style="text-align:center;margin-top:6px"><summary class="note" style="cursor:pointer;min-height:40px">Importar por link</summary>
     <div class="studyrow" style="justify-content:center">
       <input id="linkInput" type="url" placeholder="…ou cole o link direto do arquivo (MP3/M4A/WAV)" style="flex:1;min-width:220px;background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:11px 12px;font:inherit">
       <button class="small" id="btnLink">Importar link</button>
-    </div>
-    <p class="note" style="text-align:center">MP3, WAV, FLAC, M4A, MP4, MOV, WMA, OGG, AAC e projeto .ouvirmp3 · a música é enviada pra nossa nuvem separar e volta em trilhas</p>
+    </div></details>
     <div class="progress" id="progress">
       <div class="bar"><div class="fill" id="fill"></div></div>
       <p id="progressText">Analisando…</p>
@@ -305,7 +305,7 @@
       <span class="note" id="copyMsg"></span>
     </section>
   </main>
-  <footer>Ouvir MP3 web v1.2: separação, letra e cifra do motor novo na nuvem; projetos salvos neste navegador.</footer>
+  <footer>Ouvir MP3 web v1.3: separação, letra e cifra do motor novo na nuvem; projetos salvos neste navegador.</footer>
 </div>
 
 <div class="dock hidden" id="dock">
@@ -352,6 +352,15 @@
   <button class="close primary" id="metroClose">Fechar</button>
 </div>
 
+<div class="sheet hidden" id="tutorialSheet" role="dialog" aria-label="Tutorial">
+  <h2 id="tutTitle">Bem-vindo ao Ouvir MP3</h2>
+  <p class="note" id="tutText" style="font-size:1.05rem;line-height:1.55"></p>
+  <p class="note" id="tutDots" style="text-align:center;letter-spacing:4px"></p>
+  <div class="studyrow" style="justify-content:space-between">
+    <button class="small" id="tutSkip">Pular</button>
+    <button class="small primary" id="tutNext" style="min-height:48px;padding:10px 26px">Próximo</button>
+  </div>
+</div>
 <div class="sheet hidden" id="settingsSheet" role="dialog" aria-label="Ajustes">
   <h2>Ajustes</h2>
   <div class="row"><label>Tamanho da letra</label>
@@ -364,12 +373,13 @@
       <button data-theme="dark" class="on">Escuro</button><button data-theme="light">Claro</button>
     </div>
   </div>
-  <div class="row"><label>Versão</label><strong>v1.2</strong>
+  <div class="row"><label>Versão</label><strong>v1.3</strong>
     <button class="small" id="btnUpdate" style="margin-left:auto">Buscar atualização</button>
   </div>
   <p class="note" id="updateMsg"></p>
   <div class="row"><label>Força do aparelho</label></div>
   <p class="note" id="diagBox">Conferindo…</p>
+  <button class="close" id="btnTutorial">Ver o tutorial</button>
   <button class="close" id="btnInstall2">Instalar como aplicativo</button>
   <p class="note">Instalado, ele abre em tela cheia, sem a barra do navegador, e funciona offline depois da primeira abertura. Se o botão não instalar direto, use o menu do navegador: “Adicionar à tela inicial”.</p>
   <button class="close primary" id="settingsClose">Fechar</button>
@@ -2089,6 +2099,26 @@ function instrumentosEscolhidos(){
   $("chkHifi").onchange=e=>localStorage.setItem("ouvir-hifi",e.target.checked?"1":"0");
 })();
 function atualizarPainel(){ $("painelInstrumentos").classList.toggle("hidden",$("modoSep2").value!=="personalizado"); }
+/* tutorial: primeira vez + menu Ajustes */
+const TUT=[
+ ["Bem-vindo ao Ouvir MP3","Suba uma música e ela volta separada em trilhas — voz, bateria, baixo, cordas — com cifra, letra, tom e BPM."],
+ ["1. Adicione a música","Toque em Adicionar música e escolha o arquivo (MP3, M4A, vídeo…). Também dá pra gravar pelo microfone."],
+ ["2. O que tem nessa música?","Escolha como separar: pra cantar junto, pra tocar viola/violão junto, banda completa ou personalizada, marcando os instrumentos."],
+ ["3. Mixer","A separação chega aos poucos e o play já libera. Use Karaokê pra tirar a voz, Só voz pra ouvir o cantor, e ajuste o volume de cada trilha."],
+ ["4. Cifra com letra","Na aba Cifra, o acorde aparece sobre a palavra e a linha acompanha a música. Dá pra transpor o tom e o som muda junto."],
+ ["5. Metrônomo e estudo","O metrônomo clica nas batidas reais da música. Diminua a velocidade, marque um trecho A–B pra repetir e estude sem pressa."],
+ ["Pronto!","Suas músicas ficam salvas no Repertório, já separadas. Pra rever este tutorial, vá em Ajustes → Ver o tutorial."]];
+let tutIdx=0;
+function tutShow(i){ tutIdx=i; $("tutTitle").textContent=TUT[i][0]; $("tutText").textContent=TUT[i][1];
+  $("tutDots").textContent=TUT.map((_,j)=>j===i?"●":"○").join("");
+  $("tutNext").textContent=i===TUT.length-1?"Começar":"Próximo"; }
+function tutOpen(){ tutShow(0); $("tutorialSheet").classList.remove("hidden"); }
+function tutClose(){ $("tutorialSheet").classList.add("hidden");
+  try{ localStorage.setItem("ouvir-tutorial","visto"); }catch(e){} }
+$("tutNext").onclick=()=>{ if(tutIdx>=TUT.length-1) tutClose(); else tutShow(tutIdx+1); };
+$("tutSkip").onclick=tutClose;
+$("btnTutorial").onclick=()=>{ $("settingsSheet").classList.add("hidden"); tutOpen(); };
+try{ if(!localStorage.getItem("ouvir-tutorial")) tutOpen(); }catch(e){}
 /* modo lembrado */
 try{ const m=localStorage.getItem("ouvir-modo"); if(m&&(STEM_MODES[m]||m==="personalizado")){ stemState.mode=m; $("modoSep").value=m; $("modoSep2").value=m; } }catch(e){} atualizarPainel();
 /* botões da nuvem e presets */
